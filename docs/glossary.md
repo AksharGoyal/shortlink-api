@@ -76,6 +76,26 @@ Imagine a restaurant. Keep this picture in mind for the next four entries.
 - **Dependency group** — a list of tools that are for *developing* the project, not for *running* it, such as `pytest` and `ruff`. They are installed on your machine and in CI, but they are left out of what users install.
   **Seen in:** the `dev` group under `[dependency-groups]` in `pyproject.toml`.
 
+## Continuous integration
+
+- **Continuous integration (CI)** — a robot that checks every change the same way, every time, on a clean machine. It catches "works on my laptop" problems before they reach `main`. Think of it as a bouncer at the door: no green check, no entry.
+  **Seen in:** `.github/workflows/ci.yml`; the checks list on a pull request.
+
+- **Quality gate** — a check that must pass before work moves on. Formatting, linting and tests are gates. A gate only works if it can block: a check nobody is required to pass is a suggestion.
+  **Seen in:** branch protection on `main` requiring the CI check.
+
+- **Fail fast** — run the cheapest, quickest checks first so a silly mistake stops the run in seconds instead of minutes. A formatting slip should not wait behind a long test suite to be reported.
+  **Seen in:** step order in `ci.yml`: format check, then lint, then tests.
+
+- **Build matrix** — one job definition run several times with different settings, such as each supported Python version. It answers "does this still work on the oldest version we promise to support?"
+  **Seen in:** `strategy.matrix` in `ci.yml`; `requires-python` in `pyproject.toml`.
+
+- **Supply-chain pinning** — a third-party action is someone else's code running with access to your repo. A tag like `v4` can be moved to point at different code; a full commit SHA cannot. Pin the SHA and keep the version in a comment for humans.
+  **Seen in:** every `uses:` line in `ci.yml`.
+
+- **Least privilege** — give a job only the permissions it needs. A job that only reads code gets `contents: read`, so a compromised step cannot push or open releases.
+  **Seen in:** the `permissions:` block in `ci.yml`.
+
 ## Working habits
 
 - **YAGNI ("you aren't gonna need it")** — don't build or install something just in case. Add it when you actually need it. Every extra piece is something to maintain and keep safe.
