@@ -59,3 +59,6 @@ Writing tests that can actually catch mistakes.
 
 - **Seeing inside a test** — pytest hides `print` output unless the test fails or you pass `-s`. Other tools: `-k name` runs only matching tests, `-l` shows local variables on failure, `--pdb` opens a debugger at the failure, and `breakpoint()` pauses anywhere. Remove debugging prints before committing.
   **Seen in:** `uv run pytest -q -s -k offset_past_end`.
+
+- **Test the effect, not just the response** — a `204` only proves the route answered. Following the delete with a `GET` that must return `404` proves the link is gone. Removing `del links[code]` left the status check passing and failed only on that follow-up (`302 == 404`).
+  **Seen in:** `test_delete_link_returns_204_and_removes_it`.

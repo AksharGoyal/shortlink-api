@@ -70,3 +70,18 @@ How the endpoints are shaped: URLs, methods, status codes and validation.
 
 - **Empty page is `200`, not `404`** — asking for a page past the end of a list returns `200 {"items": [], "total": 2}`. The collection exists; that page just has nothing on it. `404` would claim the endpoint itself is missing, and clients that "fetch the next page until it is empty" rely on the `200`.
   **Seen in:** `GET /links?offset=5` with two links.
+
+- **`204 No Content`** — success with deliberately no body. Fits `DELETE`: once the link is gone there is nothing useful to send back, and `204` tells the client not to look for a body.
+  **Seen in:** `DELETE /links/{code}`.
+
+- **Idempotent means same state, not same response** — `DELETE` is idempotent because deleting twice leaves the server in the same state as deleting once (the link is gone). The responses may differ: `204` the first time, `404` the second. This project returns `404` for a missing link so a typo'd code fails loudly instead of "succeeding".
+  **Seen in:** `test_delete_unknown_link_returns_404`.
+
+- **Malformed vs missing (`400`/`422` vs `404`)** — `400` and `422` mean the request itself is wrong (bad JSON, a value that breaks a rule). `404` means the request is fine but the thing it names doesn't exist. `DELETE /links/aB3x9Q` for an unknown code is well-formed, so it's a `404`.
+  **Seen in:** the delete and redirect routes returning `"Link not found"`.
+
+- **Path segments and what can shadow what** — a segment is the part of a path between slashes: `/links/aB3x9Q` has two. A plain `{code}` matches exactly one segment and stops at `/`, and the router matches the method too. So `GET /{code}` can shadow `GET /links` (one segment, same method) but never `DELETE /links/{code}` (two segments, different method). The `{code:path}` converter is the exception: it matches slashes.
+  **Seen in:** `/{code}` and `/links/{code}` living side by side in `main.py`.
+
+- **`405 Method Not Allowed`** — the path matches a route, but not for this method. Once `DELETE /links/{code}` exists, `GET /links/aB3x9Q` answers `405` (with an `Allow: DELETE` header), not `404`.
+  **Seen in:** `curl -i localhost:8000/links/aB3x9Q`.
