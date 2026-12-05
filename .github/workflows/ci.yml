@@ -1,4 +1,4 @@
-name: CI
+name: Lint and Test
 
 on:
   pull_request:
@@ -30,6 +30,9 @@ jobs:
 
       - name: Lint
         run: uv run ruff check
+
+      - name: Type check
+        run: uv run ty check
 
       - name: Test
         run: uv run pytest
