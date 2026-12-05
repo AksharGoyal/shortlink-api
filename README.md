@@ -68,6 +68,7 @@ location: https://example.com/
 uv run pytest
 uv run ruff check --fix
 uv run ruff format
+uv run ty check
 ```
 
 Install the pre-commit hooks once after cloning, so formatting and lint fixes run on every commit:

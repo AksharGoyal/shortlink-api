@@ -21,7 +21,7 @@ The checks every change goes through, and the rules that enforce them.
 - **Pinned tool version** — `setup-uv` installs uv itself, and without a version it grabs the newest release. A new release could change behaviour on a day nothing in the repo changed. Pinning keeps CI on the same uv as your laptop.
   **Seen in:** `version: "0.9.22"` in `ci.yml`.
 
-- **Job name = check name** — GitHub reports the job as `CI / lint-and-test`, and branch rules require it by that exact name. Rename the job later and the required check never shows up, so every PR waits forever. Name it for everything it does before making it required.
+- **Job name = check name** — GitHub shows the check as `<workflow name> / <job name>` (here `Lint and Test / lint-and-test`), but branch rules require only the job name, `lint-and-test`. Renaming the workflow is safe; renaming the job is not. Rename the job later and the required check never shows up, so every PR waits forever. Name it for everything it does before making it required.
   **Seen in:** the `lint-and-test` job in `ci.yml`.
 
 - **Pre-commit hook** — a check that runs on your machine every time you `git commit`, so a formatting slip is fixed before it ever reaches CI ("shift left"). It is a convenience, not a gate: it only runs where someone installed it, and `--no-verify` skips it. A `repo: local` hook runs `uv run ruff`, so it uses the same ruff version as `uv.lock` and CI.
@@ -46,3 +46,6 @@ The checks every change goes through, and the rules that enforce them.
 
 - **Release automation (release-please)** — a workflow that reads conventional commits on `main` and keeps a *release PR* open with the version bump and changelog entries (`feat` → minor, `fix` → patch, `feat!` → major). Merging that PR creates the tag and GitHub Release. You still choose *when* to release. semantic-release is the alternative that releases on every qualifying merge. It needs `contents: write` and `pull-requests: write`, and tags made with the default `GITHUB_TOKEN` don't trigger other workflows.
   **Seen in:** planned for after the hand-made `v0.1.0` release.
+
+- **Why a fixing hook still fails the commit** — when a pre-commit hook changes a file (ruff reformatting it), pre-commit stops the commit on purpose: the fixed version is not what you staged, so you look at it, `git add` it and commit again. Auto-staging the fix is possible with a custom hook but risky, because it can also stage unrelated unstaged edits in the same file. Format on save in the editor avoids the failed commit in the first place.
+  **Seen in:** `ruff format` reporting "files were modified by this hook".
