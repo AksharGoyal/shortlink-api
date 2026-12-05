@@ -1,12 +1,7 @@
 import pytest
-from fastapi.testclient import TestClient
-
-from shortlink_api.main import app
-
-client = TestClient(app)
 
 
-def test_create_link_returns_201_with_code():
+def test_create_link_returns_201_with_code(client):
     response = client.post("/links", json={"url": "https://example.com"})
     assert response.status_code == 201
     body = response.json()
@@ -15,34 +10,36 @@ def test_create_link_returns_201_with_code():
 
 
 @pytest.mark.parametrize("bad_url", ["not a url", "ftp://example.com", "htp://x"])
-def test_create_link_rejects_invalid_url(bad_url):
+def test_create_link_rejects_invalid_url(client, bad_url):
     response = client.post("/links", json={"url": bad_url})
     assert response.status_code == 422
 
 
-def test_create_link_returns_unique_codes():
-    first = client.post("/links", json={"url": "https://example.com"})
-    second = client.post("/links", json={"url": "https://example.org"})
-    assert first.json()["code"] != second.json()["code"]
+def test_create_link_returns_unique_codes(make_link):
+    first = make_link("https://example.com")
+    second = make_link("https://example.org")
+    assert first["code"] != second["code"]
 
 
-def test_redirect_to_original_url():
-    code = client.post("/links", json={"url": "https://example.com"}).json()["code"]
+def test_redirect_to_original_url(client, make_link):
+    code = make_link("https://example.com")["code"]
     response = client.get(f"/{code}", follow_redirects=False)
     assert response.status_code == 302
     assert response.headers["location"] == "https://example.com/"
 
 
-def test_redirect_unknown_code_returns_404():
+def test_redirect_unknown_code_returns_404(client):
     response = client.get("/doesnotexist", follow_redirects=False)
     assert response.status_code == 404
     assert response.json() == {"detail": "Link not found"}
 
 
-def test_list_links_returns_items_and_total():
-    client.post("/links", json={"url": "https://a.example"})
-    client.post("/links", json={"url": "https://b.example"})
-    body = client.get("/links").json()
+def test_list_links_returns_items_and_total(client, make_link):
+    make_link("https://a.example")
+    make_link("https://b.example")
+    response = client.get("/links")
+    assert response.status_code == 200
+    body = response.json()
     assert body["total"] == 2
     assert [item["url"] for item in body["items"]] == [
         "https://a.example/",
@@ -51,6 +48,26 @@ def test_list_links_returns_items_and_total():
 
 
 @pytest.mark.parametrize("bad_limit", [0, -5, 101])
-def test_list_links_rejects_out_of_range_limit(bad_limit):
+def test_list_links_rejects_out_of_range_limit(client, bad_limit):
     response = client.get("/links", params={"limit": bad_limit})
     assert response.status_code == 422
+
+
+def test_list_links_paginates_with_limit_and_offset(client, make_link):
+    for url in ["https://a.example", "https://b.example", "https://c.example"]:
+        make_link(url)
+    response = client.get("/links", params={"limit": 1, "offset": 1})
+    assert response.status_code == 200
+    body = response.json()
+    assert [item["url"] for item in body["items"]] == ["https://b.example/"]
+    assert body["total"] == 3
+
+
+def test_list_links_offset_past_end_returns_empty_page(client, make_link):
+    for url in ["https://a.example", "https://b.example"]:
+        make_link(url)
+    response = client.get("/links", params={"limit": 1, "offset": 5})
+    assert response.status_code == 200
+    body = response.json()
+    assert body["items"] == []
+    assert body["total"] == 2
