@@ -20,3 +20,6 @@ Attacks a link shortener invites, and the GitHub features that guard the repo.
   - *Secret scanning + push protection*: refuse a push that contains an API key or token.
   - *CodeQL default setup*: reads the code for security bugs on every PR, with no workflow file to maintain.
   **Seen in:** the `Analyze (python)` and `Analyze (actions)` checks on pull requests.
+
+- **Verifying a signature** — a signature proves which *key* signed a commit or tag; something else has to map that key to a person. Locally, `git verify-commit <sha>`, `git verify-tag <tag>` or `git log --show-signature` check it; with SSH signing, Git names the signer from `gpg.ssh.allowedSignersFile` (`email key` per line), and an unknown key gives `No principal matched`. On GitHub, **Verified** means the key matches one uploaded to a GitHub account. Squash-merge commits are signed by GitHub's own key, because GitHub created them.
+  **Seen in:** the Verified badge on `v0.1.1`; `~/.ssh/allowed_signers`.

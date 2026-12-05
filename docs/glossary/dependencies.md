@@ -61,3 +61,9 @@ Versions, lockfiles, and keeping dependencies up to date.
 
 - **Release PR** — a small PR whose only job is to prepare a release: bump the version and turn the changelog's `Unreleased` heading into the new version and date. Merging it, then tagging that commit, keeps "what changed" and "when it shipped" in separate, reviewable steps. Release automation tools open this PR for you.
   **Seen in:** `chore: release 0.1.1`.
+
+- **Pinning the tool version (`required-version`)** — `[tool.uv] required-version = "==0.13.13"` in `pyproject.toml` makes any other uv version refuse to run in the project, with a clear error, instead of quietly writing a different lockfile. `setup-uv` in CI reads the same line when its `version` input is left out, so the version lives in one place. Pin tools exactly (`==`): `>=` lets each machine pick the newest release, which brings back the drift. Bump on purpose.
+  **Seen in:** `pyproject.toml`; the `setup-uv` step in `ci.yml` with no `version`.
+
+- **Lockfile revision** — `revision = N` at the top of `uv.lock` is the *format* version of the file, not a count of edits. A newer uv can read older revisions and leaves a lockfile that is already up to date alone; it writes its own revision only when it has to rewrite the file. An *older* uv rewriting the file downgrades the revision, so the lockfile flips back and forth between machines. Same tool version everywhere stops that.
+  **Seen in:** `revision = 5` from Dependabot vs `revision = 3` from uv 0.9.22.
