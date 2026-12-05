@@ -43,3 +43,6 @@ The checks every change goes through, and the rules that enforce them.
 
 - **Duplicated facts in config** — CI's `python-version: "3.13"` repeats the floor from `requires-python`. Bump one without the other and CI fails loudly (`uv sync --locked` refuses an unsupported Python), which is safe but still two places to edit. Options: change both in the same PR, or derive one from the other in a workflow step.
   **Seen in:** `ci.yml` and `pyproject.toml`.
+
+- **Release automation (release-please)** — a workflow that reads conventional commits on `main` and keeps a *release PR* open with the version bump and changelog entries (`feat` → minor, `fix` → patch, `feat!` → major). Merging that PR creates the tag and GitHub Release. You still choose *when* to release. semantic-release is the alternative that releases on every qualifying merge. It needs `contents: write` and `pull-requests: write`, and tags made with the default `GITHUB_TOKEN` don't trigger other workflows.
+  **Seen in:** planned for after the hand-made `v0.1.0` release.
