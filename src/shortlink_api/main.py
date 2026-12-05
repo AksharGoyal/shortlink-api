@@ -21,9 +21,13 @@ def health_check() -> dict[str, str]:
     return {"status": "ok"}
 
 
+def generate_code() -> str:
+    return "".join(secrets.choice(ALPHABET) for _ in range(CODE_LENGTH))
+
+
 @app.post("/links", status_code=201)
 def create_link(payload: LinkCreate) -> dict[str, str]:
-    code = "".join(secrets.choice(ALPHABET) for _ in range(CODE_LENGTH))
+    code = generate_code()
     # TODO: handle collision
     links[code] = str(payload.url)
     return {"code": code, "url": links[code]}

@@ -85,3 +85,6 @@ How the endpoints are shaped: URLs, methods, status codes and validation.
 
 - **`405 Method Not Allowed`** — the path matches a route, but not for this method. Once `DELETE /links/{code}` exists, `GET /links/aB3x9Q` answers `405` (with an `Allow: DELETE` header), not `404`.
   **Seen in:** `curl -i localhost:8000/links/aB3x9Q`.
+
+- **`5xx` means the server failed** — `500 Internal Server Error` is the generic "something broke on our side"; `503 Service Unavailable` adds "temporarily, try again". When the server can't find a free code after its retries, that's not the client's fault, so it's a `503`, not a `400` or `422`.
+  **Seen in:** `create_link` running out of attempts.

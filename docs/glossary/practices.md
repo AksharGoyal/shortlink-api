@@ -51,3 +51,6 @@ Habits for keeping changes small, clear and reviewable.
 
 - **Choose the option that's safe to get wrong** — when two designs are both reasonable, prefer the one that is cheaper to reverse. Creating a new code for every `POST` can later be changed to reuse codes (merging links); starting with shared codes and splitting them later means untangling links that several people depend on.
   **Seen in:** deciding what happens when the same URL is posted twice.
+
+- **Every retry loop needs an exit** — retrying is a good fix for rare failures (a random code that is already taken), but "retry forever" turns a bug or a full keyspace into a hang. Cap the attempts and fail clearly when they run out.
+  **Seen in:** the bounded retry in `create_link`.
