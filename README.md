@@ -3,6 +3,7 @@
 [![CI](https://github.com/AksharGoyal/shortlink-api/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/AksharGoyal/shortlink-api/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/python/required-version-toml?tomlFilePath=https%3A%2F%2Fraw.githubusercontent.com%2FAksharGoyal%2Fshortlink-api%2Fmain%2Fpyproject.toml)](pyproject.toml)
 [![License: MIT](https://img.shields.io/github/license/AksharGoyal/shortlink-api)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/AksharGoyal/shortlink-api)](https://github.com/AksharGoyal/shortlink-api/releases)
 [![Project Status: WIP](https://www.repostatus.org/badges/latest/wip.svg)](https://www.repostatus.org/#wip)
 
 A small URL shortener API built with FastAPI. It is a learning project that grows one feature at a time, covering REST design, validation, testing and CI.
