@@ -54,3 +54,39 @@ Habits for keeping changes small, clear and reviewable.
 
 - **Every retry loop needs an exit** — retrying is a good fix for rare failures (a random code that is already taken), but "retry forever" turns a bug or a full keyspace into a hang. Cap the attempts and fail clearly when they run out.
   **Seen in:** the bounded retry in `create_link`.
+
+- **Interface** — a list of operations something promises to support (names, inputs, outputs), with no code inside. Callers depend on the list, not on how it is done, so any class that offers the same operations can be swapped in. Like a table schema: queries depend on the columns, not on whether the table lives in Postgres or Parquet.
+  **Seen in:** `LinkRepository`, which says what link storage can do without saying how.
+
+- **Dependency inversion** — high-level code (the routes, the business rules) should depend on an interface, and the low-level detail (a dict, Postgres) should implement it. Swapping the detail then needs no change to the high-level code. It is the "D" in SOLID.
+  **Seen in:** routes taking a `LinkRepository`, so in-memory storage can later become Postgres.
+
+- **Repository pattern** — hide storage behind an interface such as `add`, `get`, `delete` and `list`, so route code doesn't know whether links live in a dictionary or a database. Tests get a fresh, fast store, and moving to a real database means writing one new class. The cost is an extra layer, which tiny apps may not need.
+  **Seen in:** `LinkRepository` and `InMemoryLinkRepository` in `repository.py`.
+
+- **`Protocol` (structural typing)** — `typing.Protocol` writes an interface in Python. A class matches it just by having methods with the right names and types; it does not need to inherit from it. This is "duck typing" that the type checker can verify: if it has `get` and `add`, it is a repository.
+  **Seen in:** `class LinkRepository(Protocol)`.
+
+- **`Depends` and `dependency_overrides`** — FastAPI's dependency injection. A route parameter declared with `Depends(get_repo)` is filled by calling `get_repo()` on every request, so the route never builds the thing itself. In tests, `app.dependency_overrides[get_repo] = lambda: fake` swaps in another provider for the whole app; clear it afterwards.
+  **Seen in:** `repo: Repo` in every route; the `client` fixture in `conftest.py`.
+
+- **`Annotated[T, extra]`** — a type hint that carries extra information: the type is still `T` for editors and type checkers, while libraries read the extra part. FastAPI uses it for `Annotated[LinkRepository, Depends(get_repo)]`, and giving it a name (a type alias such as `Repo`) avoids repeating it on every route.
+  **Seen in:** `Repo = Annotated[LinkRepository, Depends(get_repo)]` in `main.py`.
+
+- **Nominal vs structural typing** — *nominal*: a class fits a type because it says so (`class InMemoryLinkRepository(LinkRepository)`). *Structural*: it fits because it has the right methods, whatever its family tree. `Protocol` is structural, like a schema check that passes any table with the right columns. Inheriting from a `Protocol` is allowed and states the intent, but a missing method then silently falls back to the empty `...` body.
+  **Seen in:** `InMemoryLinkRepository`, which does not inherit from `LinkRepository` but still fits it.
+
+- **Type checker** — a tool (mypy, pyright, ty) that reads type hints and reports mismatches before the code runs. Python itself ignores hints at run time, so without a checker a `Protocol` or `-> str` is documentation that nothing enforces: a missing method only shows up as a crash on the request that needs it. Run one in pre-commit and CI like the linter.
+  **Seen in:** `get_repo() -> LinkRepository`, the line a checker would flag if the repository lost a method.
+
+- **Provider function** — a function whose only job is to hand out a dependency, such as `get_repo()`. `Depends` needs something it can call, tests replace it through `dependency_overrides`, and later it is where per-request setup goes (opening and closing a database session) without the routes changing.
+  **Seen in:** `get_repo` in `main.py`.
+
+- **Don't fetch what you already have** — after storing a value, return the value you stored instead of reading it back. On a database the read-back is an extra query, and its type (`str | None`) is looser than what you know (`str`).
+  **Seen in:** `create_link` returning `url` instead of `repo.get(code)`.
+
+- **Check-then-act race** — "check whether X exists, then act on it" in two steps leaves a gap where another request can change X in between. One operation that does both and reports the result (`delete` returning `bool`, or an insert the database rejects on a duplicate key) closes the gap.
+  **Seen in:** `delete_link` making one `repo.delete(code)` call instead of a check and then a delete.
+
+- **Import groups (`I001`)** — imports go in three blocks separated by a blank line: the standard library (`secrets`, `typing`), third-party packages (`fastapi`, `pydantic`), then your own package (`shortlink_api`), each sorted alphabetically. `ruff check --fix` sorts them for you.
+  **Seen in:** the top of `main.py`.

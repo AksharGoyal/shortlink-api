@@ -28,6 +28,7 @@ Writing tests that can actually catch mistakes.
 
 - **Shared state between tests** — every test talks to the same `links` dict, so links created by one test are still there in the next. A list test that expects 2 links might see 5, and the result depends on which tests ran first. Each test should start from a known, empty state.
   **Seen in:** the list tests in `tests/test_links.py`.
+  **Fixed by:** giving each test a fresh repository through `dependency_overrides` (see *One fresh dependency per test*).
 
 - **Fixture (`conftest.py`, `autouse`)** — setup code that pytest runs for you. `conftest.py` is loaded automatically for every test in its folder, and `autouse=True` runs the fixture before *every* test without asking. Ours empties the `links` dict, so every test starts clean.
   **Seen in:** `clear_links` in `tests/conftest.py`.
@@ -74,3 +75,6 @@ Writing tests that can actually catch mistakes.
 
 - **Name the scenario, not just the outcome** — `test_always_return_503` says what happens; `test_create_link_returns_503_when_no_free_code` says when. In a failure report, the name is often all you read first.
   **Seen in:** the `503` test for running out of code attempts.
+
+- **One fresh dependency per test** — override the provider to return *the same* new object for every request in a test: `repo = InMemoryLinkRepository()` then `dependency_overrides[get_repo] = lambda: repo`. Passing the class itself (`= InMemoryLinkRepository`) builds a new, empty store on every request, so a link created by `POST` is gone for the next `GET`.
+  **Seen in:** the `client` fixture in `tests/conftest.py`.
