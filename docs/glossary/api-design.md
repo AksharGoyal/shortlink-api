@@ -67,3 +67,6 @@ How the endpoints are shaped: URLs, methods, status codes and validation.
 
 - **Every item carries its identifier** — each object in a list includes the id a client needs to act on it. Without `code`, a client listing links couldn't build the short URL or delete one.
   **Seen in:** `{"code": code, "url": url}` in `list_links`.
+
+- **Empty page is `200`, not `404`** — asking for a page past the end of a list returns `200 {"items": [], "total": 2}`. The collection exists; that page just has nothing on it. `404` would claim the endpoint itself is missing, and clients that "fetch the next page until it is empty" rely on the `200`.
+  **Seen in:** `GET /links?offset=5` with two links.

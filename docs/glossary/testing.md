@@ -43,3 +43,19 @@ Writing tests that can actually catch mistakes.
 
 - **Test through the public API** — set up data the way a real client would (`POST /links`), not by writing into the `links` dict directly. The test then keeps working when the dict is replaced by a database.
   **Seen in:** the redirect and list tests creating links with `client.post`.
+
+- **What `conftest.py` is for** — shared test setup, loaded automatically for its folder and every folder below:
+  - *Shared fixtures*: one `client` fixture instead of `client = TestClient(app)` in every file. A test asks for it by naming it as a parameter (dependency injection).
+  - *Teardown with `yield`*: code after `yield` runs after the test, even when the test fails.
+  - *Scope*: `function` (default, once per test) keeps tests isolated; `session` (once per run) suits slow setup but lets state leak.
+  - *Factory fixtures*: return a function such as `make_link(url)` so a test can create as many objects as it needs.
+  **Seen in:** `tests/conftest.py`.
+
+- **Setup and teardown with `yield`** — in a fixture, code before `yield` runs before the test, the test runs at the `yield`, and code after it runs once the test ends, pass or fail. `yield` makes the function a *generator* (it can pause and resume), which is how pytest wraps each test. Teardown earns its place when it releases something: closing a client, a database connection, a temp folder.
+  **Seen in:** `clear_links` and `client` in `tests/conftest.py`.
+
+- **Fixture caching** — within one test, pytest builds each fixture once and gives the same instance to everything that asks for it. `make_link` and the test both request `client`, so they talk to the same app. The default `function` scope means the next test gets fresh copies.
+  **Seen in:** `make_link(client)` in `tests/conftest.py` and tests that take both `client` and `make_link`.
+
+- **Seeing inside a test** — pytest hides `print` output unless the test fails or you pass `-s`. Other tools: `-k name` runs only matching tests, `-l` shows local variables on failure, `--pdb` opens a debugger at the failure, and `breakpoint()` pauses anywhere. Remove debugging prints before committing.
+  **Seen in:** `uv run pytest -q -s -k offset_past_end`.

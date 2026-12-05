@@ -31,3 +31,9 @@ Versions, lockfiles, and keeping dependencies up to date.
   - `commit-message: prefix` keeps the PR titles in conventional-commit style (`chore(deps): …`).
   Watch out: Dependabot reads version numbers literally, so a `0.16 → 0.17` bump of a `0.x` tool such as ruff counts as *minor* and lands in the group, even though `0.x` means anything may change.
   **Seen in:** `.github/dependabot.yml`; the required `lint-and-test` check is what makes these PRs safe to merge.
+
+- **`__init__.py`** — marks a folder as a regular Python package, so `from shortlink_api.main import app` works. It runs on first import, so keep it light. It can re-export names (`from shortlink_api.main import app`, with `__all__ = ["app"]`) to give users a short import path that hides the file layout. Ours is empty, which is fine. `tests/` has none on purpose, so tests aren't importable as part of the package.
+  **Seen in:** `src/shortlink_api/__init__.py`.
+
+- **Dependency injection** — a function or test declares what it needs and something else provides it, instead of building it inside. pytest fixtures work this way: name `client` as a parameter and pytest passes one in. It makes swapping a real thing for a fake easy.
+  **Seen in:** fixtures in `tests/conftest.py`; FastAPI's `Depends`.
