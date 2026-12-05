@@ -55,3 +55,12 @@ Storing data in Postgres: tables, constraints and transactions.
 
 - **Schema migration** — a numbered, version-controlled file that changes the database schema one step (create a table, add a column), with an `upgrade` and usually a `downgrade`. A migration tool records in the database which migrations have run (Alembic's `alembic_version` table) and applies only the new ones, in order, so every database — your laptop, CI, production — ends up with the same schema built from files in git, and existing data is changed in place instead of being dropped and recreated.
   **Seen in:** `migrations/versions/` and `alembic upgrade head`.
+
+- **Fix the generator, not each output** — when a tool generates files that keep needing the same fix (Alembic's migration stubs failing ruff), change the template or add a hook once, instead of hand-fixing every generated file. Alembic's `script.py.mako` is the template, and `post_write_hooks` in `alembic.ini` runs ruff on each new revision.
+  **Seen in:** `migrations/script.py.mako` and `[post_write_hooks]` in `alembic.ini`.
+
+- **An empty migration "succeeds"** — Alembic printed `Running upgrade -> 4810e9def14e, create links table` for a migration whose `upgrade()` was just `pass`: it recorded the version and changed nothing. Success messages say the step ran, not that it did anything. Make the stub `raise NotImplementedError` so a forgotten migration fails loudly, and check the result (`\d links`).
+  **Seen in:** the first `create links table` revision.
+
+- **`alembic stamp`** — sets the version recorded in `alembic_version` without running any migration code. A repair tool for when the record and the real schema disagree (an empty migration was "applied", or you adopt Alembic on a database that already has tables). The version table records what Alembic believes happened, not what is actually there.
+  **Seen in:** `alembic stamp base` after the empty first migration left the record at `4810e9def14e` with no table.
