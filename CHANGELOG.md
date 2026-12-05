@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-05
+
 ### Fixed
 
 - A newly generated code no longer overwrites an existing link, and never matches a reserved path such as `health`. If no free code is found after 10 attempts, `POST /links` returns `503`.
@@ -31,5 +33,6 @@ First release: create, follow, list and delete short links.
 - A generated code could match a reserved path such as `health`, which would make that link unreachable.
 - There is no authentication or rate limiting: anyone who can reach the API can create and delete links.
 
-[Unreleased]: https://github.com/AksharGoyal/shortlink-api/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/AksharGoyal/shortlink-api/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/AksharGoyal/shortlink-api/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/AksharGoyal/shortlink-api/releases/tag/v0.1.0
