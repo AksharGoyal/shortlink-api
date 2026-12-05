@@ -48,3 +48,6 @@ Habits for keeping changes small, clear and reviewable.
 
 - **Release when the contract is deliberate** — a release freezes behaviour that people will build on, decided or not. Before tagging, check: the planned features are built, CI is green, the README describes what exists, a changelog lists the changes, and any behaviour you got by accident (like what happens when the same URL is posted twice) is either decided and pinned by a test, or listed as a known limitation.
   **Seen in:** the checklist before tagging `v0.1.0`.
+
+- **Choose the option that's safe to get wrong** — when two designs are both reasonable, prefer the one that is cheaper to reverse. Creating a new code for every `POST` can later be changed to reuse codes (merging links); starting with shared codes and splitting them later means untangling links that several people depend on.
+  **Seen in:** deciding what happens when the same URL is posted twice.
