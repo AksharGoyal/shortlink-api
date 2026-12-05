@@ -43,3 +43,9 @@ Versions, lockfiles, and keeping dependencies up to date.
 
 - **Package version vs API version** — `0.1.0` versions the *code you ship*. An API version (`/v1`) is a *contract with clients* and changes only when that contract breaks. They move independently.
   **Seen in:** `version` in `pyproject.toml` versus routes, which have no `/v1` prefix yet.
+
+- **Changelog (Keep a Changelog)** — a file written for *users* of the project, not a copy of the git log. Each version gets a dated section with groups such as *Added*, *Changed*, *Fixed* and *Removed*; an *Unreleased* section collects changes waiting for the next release. Listing *Known limitations* is honest about what a version doesn't do.
+  **Seen in:** `CHANGELOG.md`.
+
+- **GitHub Release** — a page attached to a tag, with release notes and optional downloads. Created after the tag is pushed (`gh release create v0.1.0 --notes-file ...`). The tag pins the code; the release explains it.
+  **Seen in:** the repository's Releases page.

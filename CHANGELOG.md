@@ -1,0 +1,31 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-05
+
+First release: create, follow, list and delete short links.
+
+### Added
+
+- `POST /links` creates a short link from `{"url": "..."}` and returns `201` with a random 6-character `code`. Only `http` and `https` URLs are accepted; anything else returns `422`.
+- `GET /{code}` redirects to the original URL with `302`, or returns `404` with `{"detail": "Link not found"}`.
+- `GET /links` lists links as `{"items": [...], "total": n}`, paginated with `limit` (1–100, default 20) and `offset`. Out-of-range values return `422`; an offset past the end returns an empty page.
+- `DELETE /links/{code}` deletes a link and returns `204`, or `404` for an unknown code.
+- `GET /health` reports that the service is up.
+- Posting the same URL twice creates two separate links.
+
+### Known limitations
+
+- Links are stored in memory and are lost when the server restarts.
+- Code collisions are not handled yet. With 62⁶ (about 57 billion) possible codes this is unlikely, but not impossible.
+- A generated code could match a reserved path such as `health`, which would make that link unreachable.
+- There is no authentication or rate limiting: anyone who can reach the API can create and delete links.
+
+[Unreleased]: https://github.com/AksharGoyal/shortlink-api/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/AksharGoyal/shortlink-api/releases/tag/v0.1.0

@@ -84,3 +84,9 @@ def test_delete_unknown_link_returns_404(client):
     response = client.delete("/links/doesnotexist")
     assert response.status_code == 404
     assert response.json() == {"detail": "Link not found"}
+
+
+def test_create_same_url_twice_returns_different_codes(make_link):
+    first = make_link("https://example.com")
+    second = make_link("https://example.com")
+    assert first["code"] != second["code"]

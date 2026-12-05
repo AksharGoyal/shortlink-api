@@ -62,3 +62,6 @@ Writing tests that can actually catch mistakes.
 
 - **Test the effect, not just the response** — a `204` only proves the route answered. Following the delete with a `GET` that must return `404` proves the link is gone. Removing `del links[code]` left the status check passing and failed only on that follow-up (`302 == 404`).
   **Seen in:** `test_delete_link_returns_204_and_removes_it`.
+
+- **Characterization test** — a test that pins down what the code *already* does, so the behaviour becomes a deliberate, documented decision instead of an accident. It passes the first time; its value is that a future change to that behaviour now fails loudly.
+  **Seen in:** `test_create_same_url_twice_returns_different_codes`.
