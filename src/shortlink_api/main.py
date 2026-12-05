@@ -1,7 +1,8 @@
 import secrets
 import string
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, HttpUrl
 
 app = FastAPI()
@@ -26,3 +27,11 @@ def create_link(payload: LinkCreate) -> dict[str, str]:
     # TODO: handle collision
     links[code] = str(payload.url)
     return {"code": code, "url": links[code]}
+
+
+@app.get("/{code}")
+def redirect(code: str) -> RedirectResponse:
+    url = links.get(code)
+    if url is None:
+        raise HTTPException(status_code=404, detail="Link not found")
+    return RedirectResponse(url, status_code=302)
