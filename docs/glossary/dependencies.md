@@ -1,0 +1,33 @@
+# Packaging and dependencies
+
+Versions, lockfiles, and keeping dependencies up to date.
+
+- **Semantic versioning (SemVer)** — a version number `MAJOR.MINOR.PATCH` that tells you how risky an upgrade is:
+  - `PATCH` (`1.0.0 → 1.0.1`): a bug fix. Safe.
+  - `MINOR` (`1.0.1 → 1.1.0`): a new feature that doesn't break anything. Safe.
+  - `MAJOR` (`1.1.0 → 2.0.0`): something changed that can break you. Read the notes.
+
+  A version starting with `0.` means "still unstable, anything may change".
+  **Seen in:** `version` in `pyproject.toml`; the Git tags.
+
+- **Breaking change** — an update that makes code that worked yesterday fail today. Renaming a JSON field breaks clients that read the old name. Adding a new optional field usually doesn't, because old clients simply ignore it.
+  **Seen in:** `CHANGELOG.md`.
+
+- **Constraint vs lockfile** — two files, two jobs. `pyproject.toml` holds *constraints*: "any `fastapi` version from 0.165.0 upward is fine." `uv.lock` holds the *exact* versions that were installed, like a receipt. Everyone who installs from the receipt gets the same result. Commit both.
+  **Seen in:** `pyproject.toml` and `uv.lock`; `uv sync --locked` in CI.
+
+- **Extra** — an optional add-on bundle for a package. `fastapi` alone is the bare framework. `fastapi[standard]` adds the usual extras, such as the server and the dev command. It's convenient, but it means more code installed, and more code to keep up to date.
+  **Seen in:** `fastapi[standard]` in `pyproject.toml`; `uv tree --depth 1`.
+
+- **Dependency group** — a list of tools that are for *developing* the project, not for *running* it, such as `pytest` and `ruff`. They are installed on your machine and in CI, but they are left out of what users install.
+  **Seen in:** the `dev` group under `[dependency-groups]` in `pyproject.toml`.
+
+- **Dependabot version updates** — a bot that opens PRs when your dependencies release new versions. `.github/dependabot.yml` says what to watch:
+  - `version: 2` is the config file's format version, not your project's.
+  - `package-ecosystem` names the kind of dependency (`github-actions`, `uv`). For `github-actions`, `directory: "/"` means "look in `.github/workflows/`".
+  - `schedule: weekly` trades freshness for fewer PRs. Security fixes ignore the schedule.
+  - `cooldown: default-days: 7` waits a week after a release, so a broken or malicious release is usually pulled before you ever see it.
+  - `groups` bundles minor and patch updates into one PR. Majors stay separate, because a major may break you and should be one change with one CI result.
+  - `commit-message: prefix` keeps the PR titles in conventional-commit style (`chore(deps): …`).
+  Watch out: Dependabot reads version numbers literally, so a `0.16 → 0.17` bump of a `0.x` tool such as ruff counts as *minor* and lands in the group, even though `0.x` means anything may change.
+  **Seen in:** `.github/dependabot.yml`; the required `lint-and-test` check is what makes these PRs safe to merge.

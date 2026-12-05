@@ -24,3 +24,16 @@ def test_create_link_returns_unique_codes():
     first = client.post("/links", json={"url": "https://example.com"})
     second = client.post("/links", json={"url": "https://example.org"})
     assert first.json()["code"] != second.json()["code"]
+
+
+def test_redirect_to_original_url():
+    code = client.post("/links", json={"url": "https://example.com"}).json()["code"]
+    response = client.get(f"/{code}", follow_redirects=False)
+    assert response.status_code == 302
+    assert response.headers["location"] == "https://example.com/"
+
+
+def test_redirect_unknown_code_returns_404():
+    response = client.get("/doesnotexist", follow_redirects=False)
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Link not found"}
