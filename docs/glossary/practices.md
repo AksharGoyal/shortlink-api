@@ -38,3 +38,13 @@ Habits for keeping changes small, clear and reviewable.
 
 - **Check what's staged before committing** — `git commit` takes *everything* staged, not just the files you added last. An earlier `git add .` or an editor's "commit all" button can sweep code into a "docs" commit. Run `git status` and `git diff --staged --stat` first; `git restore --staged <file>` takes a file back out.
   **Seen in:** a "docs: …" commit that also carried `main.py` and tests into PR #9.
+
+- **Write the README for the reader** — someone who has never seen the code decides in seconds whether they can use it. Say honestly what exists (not what's planned), give copy-pasteable commands that you have actually run, show a real example request and response, and mention the setup step people forget (`pre-commit install`).
+  **Seen in:** `README.md`.
+
+- **README badges** — the small images at the top of a README. Each is a live image that reports one fact, and the useful ones answer a visitor's first questions: does it build (CI status), what does it need (Python version), can I use it (license), what tools does it use. A badge should be true and informative; star counts and a "release" badge before the first release add noise, not information. Keep it to a few: a *badge wall* on a young project signals more maturity than exists.
+  Badges are drawn live each time someone views the page: the CI badge from the latest run (pinned with `?branch=main&event=push` so PR runs don't affect it), the Python badge from `requires-python` in `pyproject.toml`. "CI passing" means the last `lint-and-test` run on `main` passed: format check, lint and tests on Python 3.13, nothing more.
+  **Seen in:** the top of `README.md`; the CI badge comes from GitHub, the others from shields.io.
+
+- **Release when the contract is deliberate** — a release freezes behaviour that people will build on, decided or not. Before tagging, check: the planned features are built, CI is green, the README describes what exists, a changelog lists the changes, and any behaviour you got by accident (like what happens when the same URL is posted twice) is either decided and pinned by a test, or listed as a known limitation.
+  **Seen in:** the checklist before tagging `v0.1.0`.
