@@ -1,8 +1,28 @@
+import secrets
+import string
+
 from fastapi import FastAPI
+from pydantic import BaseModel, HttpUrl
 
 app = FastAPI()
+
+ALPHABET = string.ascii_letters + string.digits
+CODE_LENGTH = 6
+links: dict[str, str] = {}
+
+
+class LinkCreate(BaseModel):
+    url: HttpUrl
 
 
 @app.get("/health")
 def health_check() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@app.post("/links", status_code=201)
+def create_link(payload: LinkCreate) -> dict[str, str]:
+    code = "".join(secrets.choice(ALPHABET) for _ in range(CODE_LENGTH))
+    # TODO: handle collision
+    links[code] = str(payload.url)
+    return {"code": code, "url": links[code]}
