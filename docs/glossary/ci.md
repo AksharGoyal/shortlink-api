@@ -40,3 +40,6 @@ The checks every change goes through, and the rules that enforce them.
 
 - **Auto-delete head branches** — a repo setting that deletes a PR's branch on GitHub once it merges. Your local copy stays; `git pull --prune` clears the stale remote reference and `git branch -D` removes the local branch (`-D` because a squash merge makes a new commit, so git can't tell the branch was merged).
   **Seen in:** Settings → General → Pull Requests.
+
+- **Duplicated facts in config** — CI's `python-version: "3.13"` repeats the floor from `requires-python`. Bump one without the other and CI fails loudly (`uv sync --locked` refuses an unsupported Python), which is safe but still two places to edit. Options: change both in the same PR, or derive one from the other in a workflow step.
+  **Seen in:** `ci.yml` and `pyproject.toml`.

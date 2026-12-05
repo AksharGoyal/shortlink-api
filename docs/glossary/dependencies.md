@@ -37,3 +37,9 @@ Versions, lockfiles, and keeping dependencies up to date.
 
 - **Dependency injection** — a function or test declares what it needs and something else provides it, instead of building it inside. pytest fixtures work this way: name `client` as a parameter and pytest passes one in. It makes swapping a real thing for a fake easy.
   **Seen in:** fixtures in `tests/conftest.py`; FastAPI's `Depends`.
+
+- **Git tag (annotated vs lightweight)** — a permanent name for one commit, such as `v0.1.0`. An *annotated* tag (`git tag -a`, or `-s` to sign it) stores who tagged it, when and a message, and is the kind to use for releases; a *lightweight* tag is only a name. Tags are pushed separately (`git push origin v0.1.0`). Never move a released tag: fix forward with `v0.1.1`.
+  **Seen in:** the `v0.1.0` release; the tag must match `version` in `pyproject.toml`.
+
+- **Package version vs API version** — `0.1.0` versions the *code you ship*. An API version (`/v1`) is a *contract with clients* and changes only when that contract breaks. They move independently.
+  **Seen in:** `version` in `pyproject.toml` versus routes, which have no `/v1` prefix yet.
