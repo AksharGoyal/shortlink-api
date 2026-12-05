@@ -65,3 +65,12 @@ Writing tests that can actually catch mistakes.
 
 - **Characterization test** — a test that pins down what the code *already* does, so the behaviour becomes a deliberate, documented decision instead of an accident. It passes the first time; its value is that a future change to that behaviour now fails loudly.
   **Seen in:** `test_create_same_url_twice_returns_different_codes`.
+
+- **Monkeypatching (mocking)** — temporarily replacing a function in a test with a fake that returns what you choose, so you can force rare situations such as a random collision. pytest's built-in `monkeypatch` fixture restores the original after the test. The code under test needs a seam to patch: here, code generation is pulled out into `generate_code()`.
+  **Seen in:** `monkeypatch.setattr("shortlink_api.main.generate_code", ...)`.
+
+- **Pure refactor** — changing the shape of code without changing its behaviour; the existing tests must pass unchanged. Commit it separately from behaviour changes, so each commit does one thing.
+  **Seen in:** `refactor: extract generate_code`.
+
+- **Name the scenario, not just the outcome** — `test_always_return_503` says what happens; `test_create_link_returns_503_when_no_free_code` says when. In a failure report, the name is often all you read first.
+  **Seen in:** the `503` test for running out of code attempts.

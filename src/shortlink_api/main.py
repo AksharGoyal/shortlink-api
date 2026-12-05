@@ -9,6 +9,8 @@ app = FastAPI()
 
 ALPHABET = string.ascii_letters + string.digits
 CODE_LENGTH = 6
+MAX_ATTEMPTS = 10
+RESERVED_CODES = {"health", "links", "docs", "redoc", "openapi.json"}
 links: dict[str, str] = {}
 
 
@@ -21,12 +23,18 @@ def health_check() -> dict[str, str]:
     return {"status": "ok"}
 
 
+def generate_code() -> str:
+    return "".join(secrets.choice(ALPHABET) for _ in range(CODE_LENGTH))
+
+
 @app.post("/links", status_code=201)
 def create_link(payload: LinkCreate) -> dict[str, str]:
-    code = "".join(secrets.choice(ALPHABET) for _ in range(CODE_LENGTH))
-    # TODO: handle collision
-    links[code] = str(payload.url)
-    return {"code": code, "url": links[code]}
+    for _ in range(MAX_ATTEMPTS):
+        code = generate_code()
+        if code not in RESERVED_CODES and code not in links:
+            links[code] = str(payload.url)
+            return {"code": code, "url": links[code]}
+    raise HTTPException(status_code=503, detail="Could not generate a unique code")
 
 
 @app.get("/links")

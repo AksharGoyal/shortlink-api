@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A newly generated code no longer overwrites an existing link, and never matches a reserved path such as `health`. If no free code is found after 10 attempts, `POST /links` returns `503`.
+
 ## [0.1.0] - 2026-12-05
 
 First release: create, follow, list and delete short links.
