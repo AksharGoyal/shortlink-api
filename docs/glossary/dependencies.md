@@ -49,3 +49,6 @@ Versions, lockfiles, and keeping dependencies up to date.
 
 - **GitHub Release** — a page attached to a tag, with release notes and optional downloads. Created after the tag is pushed (`gh release create v0.1.0 --notes-file ...`). The tag pins the code; the release explains it.
   **Seen in:** the repository's Releases page.
+
+- **Choosing the next version** — read what changed since the last release (the `Unreleased` section of the changelog) and let the biggest change decide: breaking → major, new feature → minor, fix only → patch. While on `0.x`, breaking changes usually bump the minor (`0.1.0 → 0.2.0`); `1.0.0` is the promise that breaking changes will now cost a major. Branch names describe the work (`feat/...`, `docs/...`), not the version; the version lives in `pyproject.toml`, the tag and the changelog.
+  **Seen in:** `## [Unreleased]` in `CHANGELOG.md`; `version` in `pyproject.toml`.
