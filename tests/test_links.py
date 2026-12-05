@@ -71,3 +71,16 @@ def test_list_links_offset_past_end_returns_empty_page(client, make_link):
     body = response.json()
     assert body["items"] == []
     assert body["total"] == 2
+
+
+def test_delete_link_returns_204_and_removes_it(client, make_link):
+    code = make_link("https://example.com")["code"]
+    response = client.delete(f"/links/{code}")
+    assert response.status_code == 204
+    assert client.get(f"/{code}", follow_redirects=False).status_code == 404
+
+
+def test_delete_unknown_link_returns_404(client):
+    response = client.delete("/links/doesnotexist")
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Link not found"}

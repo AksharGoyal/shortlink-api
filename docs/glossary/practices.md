@@ -32,3 +32,9 @@ Habits for keeping changes small, clear and reviewable.
 
 - **Look at the data before guessing** — when something fails, print or inspect the actual value before changing code. `print(body)` with `pytest -s` showed that `items` held strings, which explained the `TypeError` at once.
   **Seen in:** `uv run pytest -q -s -k list_links`.
+
+- **Don't reuse a branch after a squash merge** — a squash merge puts a *new* commit on `main` with the same changes. The old commits are still on your branch, so git sees both sides editing the same lines and the next PR from that branch conflicts. After merging, delete the branch and start the next work from fresh `main`. To rescue one, replay only the new commits: `git rebase --onto origin/main <last-merged-commit>`, then `git push --force-with-lease`.
+  **Seen in:** PR #10 conflicting after PR #9 was squash-merged from the same branch.
+
+- **Check what's staged before committing** — `git commit` takes *everything* staged, not just the files you added last. An earlier `git add .` or an editor's "commit all" button can sweep code into a "docs" commit. Run `git status` and `git diff --staged --stat` first; `git restore --staged <file>` takes a file back out.
+  **Seen in:** a "docs: …" commit that also carried `main.py` and tests into PR #9.

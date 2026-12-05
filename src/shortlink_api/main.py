@@ -41,6 +41,13 @@ def list_links(
     }
 
 
+@app.delete("/links/{code}", status_code=204)
+def delete_link(code: str) -> None:
+    if code not in links:
+        raise HTTPException(status_code=404, detail="Link not found")
+    del links[code]
+
+
 @app.get("/{code}")
 def redirect(code: str) -> RedirectResponse:
     url = links.get(code)
