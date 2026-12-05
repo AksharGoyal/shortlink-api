@@ -11,6 +11,8 @@ dependencies = [
     "fastapi[standard]>=0.165.0",
 ]
 
+[tool.uv]
+required-version = "==0.13.13"
 
 [build-system]
 requires = ["uv_build>=0.9.22,<0.14.0"]
