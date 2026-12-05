@@ -71,3 +71,6 @@ Writing tests that can actually catch mistakes.
 
 - **Pure refactor** — changing the shape of code without changing its behaviour; the existing tests must pass unchanged. Commit it separately from behaviour changes, so each commit does one thing.
   **Seen in:** `refactor: extract generate_code`.
+
+- **Name the scenario, not just the outcome** — `test_always_return_503` says what happens; `test_create_link_returns_503_when_no_free_code` says when. In a failure report, the name is often all you read first.
+  **Seen in:** the `503` test for running out of code attempts.

@@ -52,3 +52,12 @@ Versions, lockfiles, and keeping dependencies up to date.
 
 - **Choosing the next version** — read what changed since the last release (the `Unreleased` section of the changelog) and let the biggest change decide: breaking → major, new feature → minor, fix only → patch. While on `0.x`, breaking changes usually bump the minor (`0.1.0 → 0.2.0`); `1.0.0` is the promise that breaking changes will now cost a major. Branch names describe the work (`feat/...`, `docs/...`), not the version; the version lives in `pyproject.toml`, the tag and the changelog.
   **Seen in:** `## [Unreleased]` in `CHANGELOG.md`; `version` in `pyproject.toml`.
+
+- **Don't rewrite released notes** — once a version's changelog section is published, leave it as it was: it describes what that version really did. A later version's *Fixed* entry says the limitation is gone.
+  **Seen in:** `0.1.0`'s *Known limitations* staying put while `0.1.1` lists the collision fix.
+
+- **Bumping the version (`uv version --bump`)** — `uv version --bump patch` changes `version` in `pyproject.toml` and re-locks, so the project's own entry in `uv.lock` matches. Editing `pyproject.toml` by hand and forgetting `uv lock` makes `uv sync --locked` fail in CI. Add `--dry-run` to preview.
+  **Seen in:** the `0.1.0 → 0.1.1` release PR.
+
+- **Release PR** — a small PR whose only job is to prepare a release: bump the version and turn the changelog's `Unreleased` heading into the new version and date. Merging it, then tagging that commit, keeps "what changed" and "when it shipped" in separate, reviewable steps. Release automation tools open this PR for you.
+  **Seen in:** `chore: release 0.1.1`.

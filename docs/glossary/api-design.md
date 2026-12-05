@@ -25,8 +25,8 @@ How the endpoints are shaped: URLs, methods, status codes and validation.
 - **Route order and route shadowing** — FastAPI checks routes top to bottom and uses the first match. `/{code}` matches *any* single path segment, so a route declared below it with one segment, like `/health` or `/links`, is *shadowed*: it can never be reached. `GET /links` would be treated as a lookup for the code `"links"` and answer `404 Link not found`. Specific routes first, catch-alls last.
   **Seen in:** `/{code}` at the bottom of `main.py`; before `GET /links` existed, the list test got `{"detail": "Link not found"}` and failed with `KeyError: 'total'`.
 
-- **Reserved words** — paths the app needs for itself (`health`, `docs`, `links`) that a short code must never take. A random 6-letter code could, in theory, come out as `health` and be unreachable forever. Shorteners keep a list of reserved words and reject or regenerate codes that hit one.
-  **Seen in:** the `# TODO: handle collision` in `create_link`.
+- **Reserved words** — paths the app needs for itself (`health`, `links`, `docs`, `redoc`, `openapi.json`) that a short code must never take. A random 6-character code could come out as `health` and be unreachable forever. Only `health` can collide at today's length, but the set lists them all so changing `CODE_LENGTH` can't quietly open a hole.
+  **Seen in:** `RESERVED_CODES` in `main.py`; `create_link` regenerates any code that is reserved or already taken.
 
 - **Your own 404 vs the framework's** — FastAPI answers `404 {"detail": "Not Found"}` for any path it doesn't know. A route that handles a missing link on purpose should say something different (`"Link not found"`), so a test can tell "my code said not found" from "there is no route at all".
   **Seen in:** `raise HTTPException(status_code=404, detail="Link not found")`.

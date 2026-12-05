@@ -90,3 +90,21 @@ def test_create_same_url_twice_returns_different_codes(make_link):
     first = make_link("https://example.com")
     second = make_link("https://example.com")
     assert first["code"] != second["code"]
+
+
+def test_create_link_skips_reserved_and_taken_codes(client, make_link, monkeypatch):
+    taken = make_link("https://first.example")["code"]
+    codes = iter(["health", taken, "abc123"])
+    monkeypatch.setattr("shortlink_api.main.generate_code", lambda: next(codes))
+    response = client.post("/links", json={"url": "https://second.example"})
+    assert response.status_code == 201
+    assert response.json()["code"] == "abc123"
+    first = client.get(f"/{taken}", follow_redirects=False)
+    assert first.headers["location"] == "https://first.example/"
+
+
+def test_create_link_returns_503_when_no_free_code(client, monkeypatch):
+    monkeypatch.setattr("shortlink_api.main.generate_code", lambda: "health")
+    response = client.post("/links", json={"url": "https://second.example"})
+    assert response.status_code == 503
+    assert response.json() == {"detail": "Could not generate a unique code"}

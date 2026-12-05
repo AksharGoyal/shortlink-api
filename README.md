@@ -33,7 +33,7 @@ The API answers at `http://127.0.0.1:8000`, and interactive docs are at `http://
 | `DELETE` | `/links/{code}` | Deletes a link | `204` |
 | `GET` | `/{code}` | Redirects to the original URL | `302` |
 
-Invalid input returns `422`. An unknown code returns `404` with `{"detail": "Link not found"}`. Posting the same URL twice creates two separate links, each with its own code.
+Invalid input returns `422`. An unknown code returns `404` with `{"detail": "Link not found"}`. In the unlikely case that no free code is found, `POST /links` returns `503`. Posting the same URL twice creates two separate links, each with its own code.
 
 See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
 
