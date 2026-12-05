@@ -34,6 +34,18 @@ Imagine a restaurant. Keep this picture in mind for the next four entries.
 - **Redirect: 301 vs 302** — both say "go to this other address". `301` means "moved for good", so browsers remember it and may stop asking you. `302` means "just for now", so browsers ask you every time. We use `302` so we can count clicks and change a link's target later.
   **Seen in:** the response to `GET /{code}`; browser DevTools → Network → Status column.
 
+- **201 vs 200** — `201 Created` says "something new now exists"; `200 OK` only says "here is a result". A create endpoint returns `201` so clients and tools can tell the difference.
+  **Seen in:** `@app.post("/links", status_code=201)`.
+
+- **400 vs 422** — `400` means the request itself is broken (the JSON doesn't parse). `422` means it parsed, but the values break the rules (`"url": "not a url"`). FastAPI sends `422` for you when the body fails its model.
+  **Seen in:** the invalid-URL tests in `tests/test_links.py`.
+
+- **Pydantic model (declarative validation)** — a class that *describes* valid input instead of checking it with `if` statements. `url: HttpUrl` alone rejects anything that isn't an `http` or `https` URL, before your function even runs. The same model also builds the `/docs` page.
+  **Seen in:** `LinkCreate` in `src/shortlink_api/main.py`.
+
+- **Uniqueness vs idempotency** — easy to mix up. *Uniqueness*: two different links get two different codes. *Idempotency*: sending the *same* request twice has the same effect as once. Whether posting the same URL twice makes one link or two is an idempotency choice.
+  **Seen in:** the unique-codes test for `POST /links`.
+
 - **Idempotency** — a fancy word for "safe to repeat". Pressing an elevator's call button five times is the same as pressing it once. Creating a record five times is not. Networks drop replies, so clients retry, so the server must handle repeats.
   **Seen in:** HTTP method rules in the MDN HTTP reference.
 
@@ -53,6 +65,9 @@ Imagine a restaurant. Keep this picture in mind for the next four entries.
 
 - **Enumeration attack** — guessing codes one by one (`/1`, `/2`, `/3`) to read things you were never given. If codes are sequential, anyone can list every link. If they are random, guessing is hopeless.
   **Seen in:** how short codes are generated.
+
+- **`secrets` vs `random`** — Python's `random` is fine for games but predictable: someone who sees enough output can guess what comes next. `secrets` uses a cryptographically secure generator, so codes cannot be predicted. Use it for anything that must be unguessable.
+  **Seen in:** short-code generation for `POST /links`.
 
 ## Packaging and versions
 
@@ -88,7 +103,20 @@ Imagine a restaurant. Keep this picture in mind for the next four entries.
   **Seen in:** step order in `ci.yml`: format check, then lint, then tests.
 
 - **Build matrix** — one job definition run several times with different settings, such as each supported Python version. It answers "does this still work on the oldest version we promise to support?"
-  **Seen in:** `strategy.matrix` in `ci.yml`; `requires-python` in `pyproject.toml`.
+  This project chose not to use one: CI tests only `3.13`, the oldest supported version, which keeps the `requires-python = ">=3.13"` promise honest. The cost is that a break only on newer Pythons shows up locally instead of in CI. A library, where users pick the Python version, would test the whole range.
+  **Seen in:** `python-version` in `ci.yml`; `requires-python` in `pyproject.toml`.
+
+- **Gate vs fixer** — `ruff format --check` only *reports* (exit code `1` if anything is wrong). `ruff format` *fixes* files. CI runs the checking version because a runner is thrown away after the job: any fix it made would vanish, and a green check would hide that the branch is still wrong. Fix on your machine, then commit.
+  **Seen in:** `--check` in `ci.yml` versus `uv run ruff format` locally.
+
+- **Pinned tool version** — `setup-uv` installs uv itself, and without a version it grabs the newest release. A new release could change behaviour on a day nothing in the repo changed. Pinning keeps CI on the same uv as your laptop.
+  **Seen in:** `version: "0.9.22"` in `ci.yml`.
+
+- **Job name = check name** — GitHub reports the job as `CI / lint-and-test`, and branch rules require it by that exact name. Rename the job later and the required check never shows up, so every PR waits forever. Name it for everything it does before making it required.
+  **Seen in:** the `lint-and-test` job in `ci.yml`.
+
+- **Pre-commit hook** — a check that runs on your machine every time you `git commit`, so a formatting slip is fixed before it ever reaches CI ("shift left"). It is a convenience, not a gate: it only runs where someone installed it, and `--no-verify` skips it. A `repo: local` hook runs `uv run ruff`, so it uses the same ruff version as `uv.lock` and CI.
+  **Seen in:** `.pre-commit-config.yaml`.
 
 - **Supply-chain pinning** — a third-party action is someone else's code running with access to your repo. A tag like `v4` can be moved to point at different code; a full commit SHA cannot. Pin the SHA and keep the version in a comment for humans.
   **Seen in:** every `uses:` line in `ci.yml`.
@@ -106,3 +134,21 @@ Imagine a restaurant. Keep this picture in mind for the next four entries.
 
 - **Arrange / Act / Assert** — the three-step shape of a readable test: *arrange* the inputs, *act* by doing the one thing under test, *assert* that the result is what you expect.
   **Seen in:** any function in `tests/`.
+
+- **Vacuous pass** — a test that passes for the wrong reason. A test expecting `404` from a route that doesn't exist yet passes today and breaks the day you build the route correctly.
+  **Seen in:** the first draft of the invalid-URL test.
+
+- **Duplicate test name** — pytest finds tests by name (`test_*`). Two functions with the same name in one file means the second silently replaces the first, so one test never runs. Ruff flags it as `F811`.
+  **Seen in:** `uv run ruff check`; `uv run pytest -v` lists what actually ran.
+
+- **Parametrized test** — one test body run once per input, each reported separately, instead of copy-pasting the test.
+  **Seen in:** `@pytest.mark.parametrize("bad_url", [...])` in `tests/test_links.py`.
+
+- **Mutation testing (by hand)** — break the code on purpose (change `201` to `200`) and check that a test fails. If nothing fails, no test was really checking that behaviour.
+  **Seen in:** flipping `status_code` in `main.py` and running `uv run pytest`.
+
+- **Fake it, then make it** — in TDD's green step, return a hard-coded value (`"abc123"`) to pass, then write a test the fake can't pass (two links must get different codes). Each real behaviour ends up pinned by a test.
+  **Seen in:** the first version of `create_link`.
+
+- **One concern per pull request** — CI, pre-commit and a feature each get their own branch and PR. Easier to review, one clear changelog line, and each can be reverted alone.
+  **Seen in:** the `ci/`, `chore/` and `feat/` branches.
