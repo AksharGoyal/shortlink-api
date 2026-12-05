@@ -67,3 +67,6 @@ Versions, lockfiles, and keeping dependencies up to date.
 
 - **Lockfile revision** — `revision = N` at the top of `uv.lock` is the *format* version of the file, not a count of edits. A newer uv can read older revisions and leaves a lockfile that is already up to date alone; it writes its own revision only when it has to rewrite the file. An *older* uv rewriting the file downgrades the revision, so the lockfile flips back and forth between machines. Same tool version everywhere stops that.
   **Seen in:** `revision = 5` from Dependabot vs `revision = 3` from uv 0.9.22.
+
+- **Check a dependency's health before adopting it** — look at the latest release date, open issues and how many people use it before you depend on it. A tool with no release in two years may break on the next Python version or never fix a security bug, and replacing it later costs far more than choosing well now.
+  **Seen in:** choosing Alembic (released Oct 2026) over yoyo-migrations (last released Aug 2024).

@@ -10,4 +10,6 @@ Plain-language explanations of the terms used in this project. No prior knowledg
 - [Packaging and dependencies](dependencies.md)
 - [Continuous integration](ci.md)
 - [Testing](testing.md)
+- [Databases](database.md)
+- [Containers](containers.md)
 - [Working habits](practices.md)
