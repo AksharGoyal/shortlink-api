@@ -1,7 +1,7 @@
 import secrets
 import string
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, HttpUrl
 
@@ -27,6 +27,18 @@ def create_link(payload: LinkCreate) -> dict[str, str]:
     # TODO: handle collision
     links[code] = str(payload.url)
     return {"code": code, "url": links[code]}
+
+
+@app.get("/links")
+def list_links(
+    limit: int = Query(20, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+) -> dict:
+    items = list(links.items())[offset : offset + limit]
+    return {
+        "items": [{"code": code, "url": url} for code, url in items],
+        "total": len(links),
+    }
 
 
 @app.get("/{code}")

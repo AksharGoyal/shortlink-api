@@ -37,3 +37,20 @@ def test_redirect_unknown_code_returns_404():
     response = client.get("/doesnotexist", follow_redirects=False)
     assert response.status_code == 404
     assert response.json() == {"detail": "Link not found"}
+
+
+def test_list_links_returns_items_and_total():
+    client.post("/links", json={"url": "https://a.example"})
+    client.post("/links", json={"url": "https://b.example"})
+    body = client.get("/links").json()
+    assert body["total"] == 2
+    assert [item["url"] for item in body["items"]] == [
+        "https://a.example/",
+        "https://b.example/",
+    ]
+
+
+@pytest.mark.parametrize("bad_limit", [0, -5, 101])
+def test_list_links_rejects_out_of_range_limit(bad_limit):
+    response = client.get("/links", params={"limit": bad_limit})
+    assert response.status_code == 422

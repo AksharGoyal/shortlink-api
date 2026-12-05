@@ -22,8 +22,8 @@ How the endpoints are shaped: URLs, methods, status codes and validation.
 - **Path parameter** — a part of the URL that is a value, not a fixed name. In `@app.get("/{code}")`, whatever comes after `/` is handed to the function as `code`. `/abc123` calls it with `code="abc123"`.
   **Seen in:** the redirect route in `src/shortlink_api/main.py`.
 
-- **Route order and catch-all routes** — FastAPI checks routes top to bottom and uses the first match. `/{code}` matches *any* single path segment, so it must come last; placed above `/health`, it would treat `health` as a short code. Specific routes first, catch-alls last. A future `GET /links` must also sit above it.
-  **Seen in:** `/{code}` at the bottom of `main.py`; moving it up makes `test_health` fail.
+- **Route order and route shadowing** — FastAPI checks routes top to bottom and uses the first match. `/{code}` matches *any* single path segment, so a route declared below it with one segment, like `/health` or `/links`, is *shadowed*: it can never be reached. `GET /links` would be treated as a lookup for the code `"links"` and answer `404 Link not found`. Specific routes first, catch-alls last.
+  **Seen in:** `/{code}` at the bottom of `main.py`; before `GET /links` existed, the list test got `{"detail": "Link not found"}` and failed with `KeyError: 'total'`.
 
 - **Reserved words** — paths the app needs for itself (`health`, `docs`, `links`) that a short code must never take. A random 6-letter code could, in theory, come out as `health` and be unreachable forever. Shorteners keep a list of reserved words and reject or regenerate codes that hit one.
   **Seen in:** the `# TODO: handle collision` in `create_link`.
@@ -50,4 +50,20 @@ How the endpoints are shaped: URLs, methods, status codes and validation.
   **Seen in:** the Stripe API docs on idempotent requests.
 
 - **Pagination** — serving a long list a page at a time, instead of dumping everything in one go. *Offset* style (`?limit=20&offset=40`) is simple, like "skip 40 and give me 20", but slows down on huge lists and can repeat or skip items if new ones arrive. *Cursor* style (`?after=abc`) is like a bookmark: fast and stable, but you can't jump straight to page 50.
-  **Seen in:** `GET /links` once it is implemented.
+  This project uses offset for v0.1.0: links live in a dict that keeps insertion order, and the data is small. Cursor becomes worth it with a database and long lists.
+  **Seen in:** `GET /links?limit=20&offset=0`; the slice `[offset : offset + limit]`.
+
+- **Limits on list endpoints** — a default (`20`) so clients get something sensible without asking, a maximum (`100`) so one request can't ask the server to build a giant response, and a `422` for nonsense like `limit=0` or `limit=-5`. Rejecting is better than quietly using the default, which would hide a bug in the client.
+  **Seen in:** `limit: int = Query(20, ge=1, le=100)` (`ge` means "greater than or equal", `le` means "less than or equal").
+
+- **Response envelope** — wrapping a list in an object: `{"items": [...], "total": 42}` instead of a bare `[...]`. The object can gain fields later (`limit`, a cursor) without breaking anyone; turning a bare list into an object is a breaking change. `total` counts everything, not just this page, so a client knows how many pages there are.
+  **Seen in:** the `GET /links` response.
+
+- **In-memory store** — keeping data in a plain Python object (here a `dict`) inside the running process. Fast and needs no setup, but everything is lost when the server restarts, and each server process has its own copy. Fine for v0.1.0; a database replaces it later.
+  **Seen in:** `links: dict[str, str] = {}` in `main.py`.
+
+- **A response is a contract** — clients write code against the shape you return, so changing it can break them. Prefer objects with named fields (`{"code": ..., "url": ...}`) over positional lists (`["aB3x9Q", "https://…"]`): names are readable and new fields can be added safely.
+  **Seen in:** each item in the `GET /links` response.
+
+- **Every item carries its identifier** — each object in a list includes the id a client needs to act on it. Without `code`, a client listing links couldn't build the short URL or delete one.
+  **Seen in:** `{"code": code, "url": url}` in `list_links`.
