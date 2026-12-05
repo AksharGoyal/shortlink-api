@@ -3,20 +3,17 @@ from collections.abc import Callable, Iterator
 import pytest
 from fastapi.testclient import TestClient
 
-from shortlink_api.main import app, links
-
-
-@pytest.fixture(autouse=True)
-def clear_links() -> Iterator[None]:
-    links.clear()
-    yield
-    links.clear()
+from shortlink_api.main import app, get_repo
+from shortlink_api.repository import InMemoryLinkRepository
 
 
 @pytest.fixture
 def client() -> Iterator[TestClient]:
+    repo = InMemoryLinkRepository()
+    app.dependency_overrides[get_repo] = lambda: repo
     with TestClient(app) as test_client:
         yield test_client
+    app.dependency_overrides.clear()
 
 
 @pytest.fixture
