@@ -1,0 +1,24 @@
+# Containers
+
+Running services such as Postgres in Docker for local development.
+
+- **Container and image** — an *image* is a packaged, read-only filesystem plus a start command (`postgres:18`); a *container* is a running instance of it, isolated from your machine. Pin the image to a major version so it doesn't jump to a new major by itself.
+  **Seen in:** `image: postgres:18` in `compose.yaml`.
+
+- **Docker Compose** — describes one or more containers in a `compose.yaml` file and starts them together: `docker compose up -d` starts them in the background, `ps` shows status, `logs -f db` follows a service's log, `exec db <cmd>` runs a command inside it, `down` stops them.
+  **Seen in:** `compose.yaml` at the repository root.
+
+- **Port mapping** — `"127.0.0.1:5433:5432"` means "port 5433 on my machine, only on localhost, forwards to port 5432 inside the container". The left side is yours to choose; the right side is what the program listens on. Without the `127.0.0.1:` prefix Docker opens the port to the whole network.
+  **Seen in:** `ports:` under the `db` service.
+
+- **Volume** — storage that lives outside the container, so data survives restarts and `docker compose down`. Without one, every restart starts with an empty database. `docker compose down -v` deletes the volume too.
+  **Seen in:** `pgdata:/var/lib/postgresql`.
+
+- **Healthcheck** — a command Docker runs repeatedly to decide whether a container is *ready*, not just started. Status goes `health: starting` → `healthy`, or `unhealthy` if the check keeps failing. For Postgres the check is `pg_isready`.
+  **Seen in:** `docker compose ps` showing `(healthy)`.
+
+- **Docker vs Podman** — both run the same images and `compose.yaml`. Docker Desktop is the most documented and has a GUI, but needs a paid plan at companies with more than 250 employees; Podman is free, runs without a background daemon and is rootless by default.
+  **Seen in:** choosing a container runtime on a work laptop.
+
+- **YAML indentation is structure** — in YAML, how far a line is indented decides what it belongs to. Two extra spaces turned `ports:` into an environment variable, and Compose failed with `services.db.environment.ports must be a boolean, null, number or string`. Quote values that contain colons, such as port mappings.
+  **Seen in:** `compose.yaml` and the GitHub Actions workflow.

@@ -78,3 +78,15 @@ Writing tests that can actually catch mistakes.
 
 - **One fresh dependency per test** — override the provider to return *the same* new object for every request in a test: `repo = InMemoryLinkRepository()` then `dependency_overrides[get_repo] = lambda: repo`. Passing the class itself (`= InMemoryLinkRepository`) builds a new, empty store on every request, so a link created by `POST` is gone for the next `GET`.
   **Seen in:** the `client` fixture in `tests/conftest.py`.
+
+- **Contract tests** — one set of tests that every implementation of an interface must pass, run against each of them (a pytest fixture with `params=["memory", "postgres"]`). They catch implementations drifting apart, such as one returning newest-first while the other returns oldest-first. Choose test data that tells the behaviours apart: inserting `ccc333, aaa111, bbb222` fails if a store sorts by code instead of insertion order.
+  **Seen in:** `tests/test_repository.py` and the `repo` fixture.
+
+- **Separate test database** — tests connect to their own database (`TEST_DATABASE_URL`), migrated to the latest schema at the start of the run, never to the one you develop against. Otherwise leftover dev rows break assertions like `count() == 0`, and a test that forgets to roll back changes your data.
+  **Seen in:** the `test_database_url` fixture in `tests/conftest.py`.
+
+- **Teardown in `finally`** — code after `yield` in a fixture is cleanup; wrapping the `yield` in `try/finally` makes the cleanup run even if something goes wrong while the fixture is being torn down. For a database fixture the cleanup is `conn.rollback()`, which matters because psycopg's `with connect(...)` block commits on exit.
+  **Seen in:** the `repo` fixture.
+
+- **A skip in CI is a silent pass** — a skipped test didn't run, but the build still goes green. Skipping when a database isn't configured is friendly on a laptop and dangerous in CI, where a deleted `env:` line would quietly stop testing Postgres. Turn the skip into a failure when `CI` is set (GitHub Actions sets `CI=true`), and run `pytest -rs` so skips are listed.
+  **Seen in:** the `test_database_url` fixture and `uv run pytest -rs` in `ci.yml`.

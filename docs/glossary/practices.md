@@ -90,3 +90,9 @@ Habits for keeping changes small, clear and reviewable.
 
 - **Import groups (`I001`)** — imports go in three blocks separated by a blank line: the standard library (`secrets`, `typing`), third-party packages (`fastapi`, `pydantic`), then your own package (`shortlink_api`), each sorted alphabetically. `ruff check --fix` sorts them for you.
   **Seen in:** the top of `main.py`.
+
+- **Make illegal states unrepresentable** — design types and schemas so invalid data cannot be stored at all, instead of relying on every piece of code to remember the rules. In a database that means constraints: `NOT NULL`, `PRIMARY KEY`, `UNIQUE`, `CHECK (code ~ '^[A-Za-z0-9]{6}$')`. A bug or a manual `INSERT` that breaks a rule fails loudly instead of leaving bad rows behind.
+  **Seen in:** the constraints on the `links` table.
+
+- **Defense in depth** — enforce an important rule in more than one layer, so one layer's bug doesn't let bad data through. The API validates the URL with Pydantic, and the database `CHECK` rejects it again. The cost is that the rule now lives in two places, so keep the two in step, ideally with a test.
+  **Seen in:** URL and code rules checked in both `main.py` and the table definition.
