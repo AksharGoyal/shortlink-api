@@ -45,6 +45,9 @@ def test_database_url() -> str:
     """
     url = os.environ.get("TEST_DATABASE_URL")
     if url is None:
+        if os.environ.get("CI"):
+            # In CI a skip would keep the build green without testing Postgres.
+            pytest.fail("TEST_DATABASE_URL must be set in CI")
         pytest.skip("TEST_DATABASE_URL not set")
     with pytest.MonkeyPatch.context() as mp:
         mp.setenv("DATABASE_URL", url)  # migrations/env.py reads DATABASE_URL
