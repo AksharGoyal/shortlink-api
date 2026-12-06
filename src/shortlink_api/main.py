@@ -1,14 +1,35 @@
+import os
 import secrets
 import string
+from collections.abc import AsyncGenerator, Iterator
+from contextlib import asynccontextmanager
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import RedirectResponse
+from psycopg_pool import ConnectionPool
 from pydantic import BaseModel, HttpUrl
 
-from shortlink_api.repository import InMemoryLinkRepository, LinkRepository
+from shortlink_api.repository import (
+    InMemoryLinkRepository,
+    LinkRepository,
+    PostgresLinkRepository,
+)
 
-app = FastAPI()
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
+    url = os.environ.get("DATABASE_URL")
+    if url is None:
+        app.state.pool = None
+        yield
+        return
+    with ConnectionPool(url, min_size=1, max_size=5) as pool:
+        app.state.pool = pool
+        yield
+
+
+app = FastAPI(lifespan=lifespan)
 
 ALPHABET = string.ascii_letters + string.digits
 CODE_LENGTH = 6
@@ -16,14 +37,19 @@ MAX_ATTEMPTS = 10
 RESERVED_CODES = {"health", "links", "docs", "redoc", "openapi.json"}
 
 
-_repo = InMemoryLinkRepository()
+_memory_repo = InMemoryLinkRepository()
 
 
-def get_repo() -> LinkRepository:
-    return _repo
+def get_repo(request: Request) -> Iterator[LinkRepository]:
+    pool = request.app.state.pool
+    if pool is None:
+        yield _memory_repo
+        return
+    with pool.connection() as conn:
+        yield PostgresLinkRepository(conn)
 
 
-Repo = Annotated[LinkRepository, Depends(get_repo)]
+Repo = Annotated[LinkRepository, Depends(get_repo, scope="function")]
 
 
 class LinkCreate(BaseModel):
