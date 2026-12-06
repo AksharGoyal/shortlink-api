@@ -77,6 +77,20 @@ Install the pre-commit hooks once after cloning, so formatting and lint fixes ru
 uv run pre-commit install
 ```
 
+### Database
+
+The app still stores links in memory, but the Postgres storage and its tests need a database. Postgres runs in Docker:
+
+```bash
+docker compose up -d                                          # start Postgres on localhost:5433
+cp .env.example .env                                          # local connection settings
+docker compose exec db createdb -U shortlink shortlink_test   # once: a separate database for tests
+uv run --env-file .env alembic upgrade head                   # create the tables in the dev database
+uv run --env-file .env pytest                                 # run all tests, Postgres included
+```
+
+Without `--env-file .env`, the Postgres tests are skipped locally. CI always runs them.
+
 CI runs the same checks on every pull request, and `main` only accepts changes that pass them.
 
 ## Glossary
