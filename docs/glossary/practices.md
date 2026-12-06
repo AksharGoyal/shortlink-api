@@ -19,7 +19,7 @@ Habits for keeping changes small, clear and reviewable.
   **Seen in:** the `gh pr create` commands used for this repo's PRs.
 
 - **Single source of truth** — each fact lives in one place that everything else reads. Two copies drift apart. CI installs from the same `uv.lock` you use, and the pre-commit hook runs `uv run ruff`, so the ruff version has exactly one owner.
-  **Seen in:** `uv sync --locked` in `ci.yml`; `repo: local` hooks in `.pre-commit-config.yaml`.
+  **Seen in:** `uv sync --locked` in the workflows; `repo: local` hooks in `.pre-commit-config.yaml`.
 
 - **Fail loudly on bad input** — reject input that makes no sense instead of quietly guessing what was meant. Turning `limit=-5` into the default would hide a bug in the client; a `422` tells them right away.
   **Seen in:** `Query(20, ge=1, le=100)` on `GET /links`.
@@ -28,7 +28,7 @@ Habits for keeping changes small, clear and reviewable.
   **Seen in:** `update-types: ["minor", "patch"]` in `dependabot.yml`.
 
 - **Automation needs a gate it can't skip** — a bot that opens PRs is only safe when a required check stands between it and `main`. Set up the gate before the bot.
-  **Seen in:** the `protect-main` ruleset requiring `lint-and-test`, set up before Dependabot.
+  **Seen in:** the `protect-main` ruleset requiring `lint` and `test`, set up before Dependabot.
 
 - **Look at the data before guessing** — when something fails, print or inspect the actual value before changing code. `print(body)` with `pytest -s` showed that `items` held strings, which explained the `TypeError` at once.
   **Seen in:** `uv run pytest -q -s -k list_links`.
@@ -43,7 +43,7 @@ Habits for keeping changes small, clear and reviewable.
   **Seen in:** `README.md`.
 
 - **README badges** — the small images at the top of a README. Each is a live image that reports one fact, and the useful ones answer a visitor's first questions: does it build (CI status), what does it need (Python version), can I use it (license), what tools does it use. A badge should be true and informative; star counts and a "release" badge before the first release add noise, not information. Keep it to a few: a *badge wall* on a young project signals more maturity than exists.
-  Badges are drawn live each time someone views the page: the CI badge from the latest run (pinned with `?branch=main&event=push` so PR runs don't affect it), the Python badge from `requires-python` in `pyproject.toml`. "CI passing" means the last `lint-and-test` run on `main` passed: format check, lint and tests on Python 3.13, nothing more.
+  Badges are drawn live each time someone views the page: the CI badge from the latest run (pinned with `?branch=main&event=push` so PR runs don't affect it), the Python badge from `requires-python` in `pyproject.toml`. A green Lint badge means the last run on `main` passed the format check, lint and type check; a green Test badge means the tests passed on Python 3.13, against Postgres. Nothing more.
   **Seen in:** the top of `README.md`; the CI badge comes from GitHub, the others from shields.io.
 
 - **Release when the contract is deliberate** — a release freezes behaviour that people will build on, decided or not. Before tagging, check: the planned features are built, CI is green, the README describes what exists, a changelog lists the changes, and any behaviour you got by accident (like what happens when the same URL is posted twice) is either decided and pinned by a test, or listed as a known limitation.

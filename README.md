@@ -1,6 +1,7 @@
 # shortlink-api
 
-[![CI](https://github.com/AksharGoyal/shortlink-api/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/AksharGoyal/shortlink-api/actions/workflows/ci.yml)
+[![Lint](https://github.com/AksharGoyal/shortlink-api/actions/workflows/lint.yml/badge.svg?branch=main&event=push)](https://github.com/AksharGoyal/shortlink-api/actions/workflows/lint.yml)
+[![Test](https://github.com/AksharGoyal/shortlink-api/actions/workflows/test.yml/badge.svg?branch=main&event=push)](https://github.com/AksharGoyal/shortlink-api/actions/workflows/test.yml)
 [![Python](https://img.shields.io/python/required-version-toml?tomlFilePath=https%3A%2F%2Fraw.githubusercontent.com%2FAksharGoyal%2Fshortlink-api%2Fmain%2Fpyproject.toml)](pyproject.toml)
 [![License: MIT](https://img.shields.io/github/license/AksharGoyal/shortlink-api)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/AksharGoyal/shortlink-api)](https://github.com/AksharGoyal/shortlink-api/releases)

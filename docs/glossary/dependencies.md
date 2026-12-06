@@ -30,7 +30,7 @@ Versions, lockfiles, and keeping dependencies up to date.
   - `groups` bundles minor and patch updates into one PR. Majors stay separate, because a major may break you and should be one change with one CI result.
   - `commit-message: prefix` keeps the PR titles in conventional-commit style (`chore(deps): …`).
   Watch out: Dependabot reads version numbers literally, so a `0.16 → 0.17` bump of a `0.x` tool such as ruff counts as *minor* and lands in the group, even though `0.x` means anything may change.
-  **Seen in:** `.github/dependabot.yml`; the required `lint-and-test` check is what makes these PRs safe to merge.
+  **Seen in:** `.github/dependabot.yml`; the required `lint` and `test` checks are what makes these PRs safe to merge.
 
 - **`__init__.py`** — marks a folder as a regular Python package, so `from shortlink_api.main import app` works. It runs on first import, so keep it light. It can re-export names (`from shortlink_api.main import app`, with `__all__ = ["app"]`) to give users a short import path that hides the file layout. Ours is empty, which is fine. `tests/` has none on purpose, so tests aren't importable as part of the package.
   **Seen in:** `src/shortlink_api/__init__.py`.
@@ -63,7 +63,7 @@ Versions, lockfiles, and keeping dependencies up to date.
   **Seen in:** `chore: release 0.1.1`.
 
 - **Pinning the tool version (`required-version`)** — `[tool.uv] required-version = "==0.13.13"` in `pyproject.toml` makes any other uv version refuse to run in the project, with a clear error, instead of quietly writing a different lockfile. `setup-uv` in CI reads the same line when its `version` input is left out, so the version lives in one place. Pin tools exactly (`==`): `>=` lets each machine pick the newest release, which brings back the drift. Bump on purpose.
-  **Seen in:** `pyproject.toml`; the `setup-uv` step in `ci.yml` with no `version`.
+  **Seen in:** `pyproject.toml`; the `setup-uv` step in the workflows, with no `version`.
 
 - **Lockfile revision** — `revision = N` at the top of `uv.lock` is the *format* version of the file, not a count of edits. A newer uv can read older revisions and leaves a lockfile that is already up to date alone; it writes its own revision only when it has to rewrite the file. An *older* uv rewriting the file downgrades the revision, so the lockfile flips back and forth between machines. Same tool version everywhere stops that.
   **Seen in:** `revision = 5` from Dependabot vs `revision = 3` from uv 0.9.22.

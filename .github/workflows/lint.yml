@@ -1,4 +1,4 @@
-name: Lint and Test
+name: Lint
 
 on:
   pull_request:
@@ -9,26 +9,14 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  lint-and-test:
+  lint:
     runs-on: ubuntu-latest
-
-    services:
-      db:
-        image: postgres:18
-        env:
-          POSTGRES_USER: shortlink
-          POSTGRES_PASSWORD: shortlink
-          POSTGRES_DB: shortlink_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U shortlink"
-          --health-interval 2s
-          --health-retries 10
-
-    env:
-      TEST_DATABASE_URL: postgresql://shortlink:shortlink@localhost:5432/shortlink_test
+    timeout-minutes: 5
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -50,6 +38,3 @@ jobs:
 
       - name: Type check
         run: uv run ty check
-
-      - name: Test
-        run: uv run pytest -rs

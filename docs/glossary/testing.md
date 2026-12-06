@@ -89,4 +89,4 @@ Writing tests that can actually catch mistakes.
   **Seen in:** the `repo` fixture.
 
 - **A skip in CI is a silent pass** — a skipped test didn't run, but the build still goes green. Skipping when a database isn't configured is friendly on a laptop and dangerous in CI, where a deleted `env:` line would quietly stop testing Postgres. Turn the skip into a failure when `CI` is set (GitHub Actions sets `CI=true`), and run `pytest -rs` so skips are listed.
-  **Seen in:** the `test_database_url` fixture and `uv run pytest -rs` in `ci.yml`.
+  **Seen in:** the `test_database_url` fixture and `uv run pytest -rs` in `test.yml`.
