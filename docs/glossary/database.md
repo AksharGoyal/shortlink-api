@@ -1,33 +1,12 @@
 # Databases
 
-Storing data in Postgres: tables, constraints and transactions.
-
-- **Surrogate vs natural key** — a *natural* key is a value with real meaning that is already unique (the short `code`); a *surrogate* key is a meaningless number the database assigns (`id bigint GENERATED ALWAYS AS IDENTITY`). A common design makes the surrogate the `PRIMARY KEY`, for small fast joins and stable ordering, and keeps the natural key `UNIQUE NOT NULL`, so it is still guaranteed and indexed for lookups.
-  **Seen in:** `id` and `code` on the `links` table.
-
-- **Identity columns have gaps** — an identity (auto-increment) value is used up even when the insert then fails or rolls back, so ids can go 1, 2, 8. That is normal and keeps concurrent inserts fast. Never use `max(id)` as a row count or expect ids without holes.
-  **Seen in:** failed test inserts leaving ids 2 to 7 unused.
-
-- **`now()` is the transaction's start time** — in Postgres `now()` returns the same timestamp for every row in one transaction, and two separate inserts can also land in the same microsecond. So `created_at` can tie and can't on its own give a stable order; sort by a unique column such as `id`, or use `created_at, id`.
-  **Seen in:** every test row showing the same `created_at`.
+Storing data in Postgres: tables and constraints, transactions, migrations, roles and connections.
 
 - **OLTP vs OLAP** — OLTP (online transaction processing) databases such as Postgres, MySQL and SQLite handle many small reads and writes of single rows from many users at once, with locking and constraints. OLAP (online analytical processing) engines such as DuckDB, Snowflake and BigQuery scan and aggregate large amounts of data and are tuned for big reads. A web API that looks up one link per click is an OLTP workload.
   **Seen in:** choosing Postgres, not DuckDB, for link storage.
 
-- **Transaction (`BEGIN` / `COMMIT` / `ROLLBACK`)** — a group of statements that succeed or fail as one unit. `BEGIN` starts it, `COMMIT` makes every change permanent, `ROLLBACK` undoes every change since `BEGIN`. Until `COMMIT`, other connections don't see the changes.
-  **Seen in:** trying a `CREATE TABLE` and test inserts, then rolling them back.
-
-- **Transactional DDL** — in Postgres, schema changes such as `CREATE TABLE` and `ALTER TABLE` are part of the transaction too, so `ROLLBACK` removes a table you just created. Many databases (MySQL among them) commit schema changes immediately. It makes migrations safer: a half-applied migration rolls back cleanly.
-  **Seen in:** `\dt` listing a table inside a transaction and not after `ROLLBACK`.
-
-- **Aborted transaction** — in Postgres, one failing statement inside a transaction marks the whole transaction as failed; every later statement errors with `current transaction is aborted` until you `ROLLBACK`. This stops you from committing half of what you meant.
-  **Seen in:** running several inserts that are expected to fail in one transaction.
-
-- **Savepoint** — a bookmark inside a transaction. `SAVEPOINT a` marks the spot, `ROLLBACK TO a` undoes only what came after it and lets the transaction carry on, and `RELEASE a` drops the bookmark. Useful for trying something that might fail without losing the rest of the transaction; test frameworks use it to roll back after each test.
-  **Seen in:** testing each bad insert between `SAVEPOINT a` and `ROLLBACK TO a`.
-
-- **Rollback per test** — each test runs inside a transaction (or savepoint) that is rolled back at the end, so the database is back to empty for the next test without dropping and recreating tables. The database version of a fresh fixture per test.
-  **Seen in:** the planned Postgres test fixtures.
+- **`psql` flags and meta-commands** — `psql` is Postgres's command-line client. `-U shortlink` picks the user, `-d` the database (defaults to the user's name), `-c 'SQL'` runs one command and exits. Inside the prompt, backslash commands talk to psql itself: `\dt` lists tables, `\d links` describes one, `\q` quits.
+  **Seen in:** `docker compose exec db psql -U shortlink -c '\dt'`.
 
 - **Constraint** — a rule the database enforces on every write: `NOT NULL`, `UNIQUE`, `PRIMARY KEY` (unique and not null), `CHECK (condition)` and foreign keys. A write that breaks one fails with an error naming the constraint, so naming them (`CONSTRAINT code_not_reserved CHECK (...)`) makes errors readable.
   **Seen in:** the `links` table definition.
@@ -35,17 +14,35 @@ Storing data in Postgres: tables, constraints and transactions.
 - **Regex match (`~`)** — Postgres's operator for "matches this regular expression", as in `CHECK (code ~ '^[A-Za-z0-9]{6}$')`: `^` start, `[A-Za-z0-9]` one letter or digit, `{6}` exactly six times, `$` end. `~*` ignores case; `!~` means "does not match".
   **Seen in:** the `code` and `url` checks.
 
+- **Surrogate vs natural key** — a *natural* key is a value with real meaning that is already unique (the short `code`); a *surrogate* key is a meaningless number the database assigns (`id bigint GENERATED ALWAYS AS IDENTITY`). A common design makes the surrogate the `PRIMARY KEY`, for small fast joins and stable ordering, and keeps the natural key `UNIQUE NOT NULL`, so it is still guaranteed and indexed for lookups.
+  **Seen in:** `id` and `code` on the `links` table.
+
+- **Identity columns have gaps** — an identity (auto-increment) value is used up even when the insert then fails or rolls back, so ids can go 1, 2, 8. That is normal and keeps concurrent inserts fast. Never use `max(id)` as a row count or expect ids without holes.
+  **Seen in:** failed test inserts leaving ids 2 to 7 unused.
+
 - **`timestamptz`** — a timestamp with time zone: Postgres stores an exact moment (in UTC) and converts it to your session's zone when shown. Plain `timestamp` stores a wall-clock reading with no zone, which becomes ambiguous across servers and daylight saving. Use `timestamptz` for "when did this happen".
   **Seen in:** `created_at timestamptz NOT NULL DEFAULT now()`.
 
-- **`psql` flags and meta-commands** — `psql` is Postgres's command-line client. `-U shortlink` picks the user, `-d` the database (defaults to the user's name), `-c 'SQL'` runs one command and exits. Inside the prompt, backslash commands talk to psql itself: `\dt` lists tables, `\d links` describes one, `\q` quits.
-  **Seen in:** `docker compose exec db psql -U shortlink -c '\dt'`.
+- **`INSERT ... ON CONFLICT DO NOTHING`** — an insert that skips the row, without an error, when it would break a `UNIQUE` or primary key constraint. The cursor's `rowcount` says what happened: `1` means inserted, `0` means the key was taken. The check and the insert happen in one statement, so it closes a check-then-act race. The variant `ON CONFLICT DO UPDATE` is an upsert.
+  **Seen in:** `PostgresLinkRepository.add` returning `result.rowcount == 1`.
 
-- **Roles and least privilege in Postgres** — give each kind of caller its own role with only what it needs: the app can `SELECT`, `INSERT` and `DELETE` on `links` but cannot `DROP` or `ALTER` it, the migration role owns the tables, and people get personal read-only logins. Only a table's owner (or a superuser) can drop it, so the app's role can't, even if it is compromised.
-  **Seen in:** the planned app user that is not the table owner.
+- **Transaction (`BEGIN` / `COMMIT` / `ROLLBACK`)** — a group of statements that succeed or fail as one unit. `BEGIN` starts it, `COMMIT` makes every change permanent, `ROLLBACK` undoes every change since `BEGIN`. Until `COMMIT`, other connections don't see the changes.
+  **Seen in:** trying a `CREATE TABLE` and test inserts, then rolling them back.
 
-- **Audit logging** — recording who did what, and when. Postgres can log every schema change with `log_statement = 'ddl'` and every login with `log_connections = on`; the `pgaudit` extension gives fuller, structured audit logs. It only names a person if each person has their own login: with one shared password, the log says `shortlink` did it.
-  **Seen in:** a managed database's log viewer.
+- **`now()` is the transaction's start time** — in Postgres `now()` returns the same timestamp for every row in one transaction, and two separate inserts can also land in the same microsecond. So `created_at` can tie and can't on its own give a stable order; sort by a unique column such as `id`, or use `created_at, id`.
+  **Seen in:** every test row showing the same `created_at`.
+
+- **Transactional DDL** — in Postgres, schema changes such as `CREATE TABLE` and `ALTER TABLE` are part of the transaction too, so `ROLLBACK` removes a table you just created. Many databases (MySQL among them) commit schema changes immediately. It makes migrations safer: a half-applied migration rolls back cleanly.
+  **Seen in:** `\dt` listing a table inside a transaction and not after `ROLLBACK`.
+
+- **Aborted transaction** — in Postgres, one failing statement inside a transaction marks the whole transaction as failed; every later statement errors with `current transaction is aborted` until you `ROLLBACK`. This stops you from committing half of what you meant.
+  **Seen in:** running several inserts that are expected to fail in one transaction.
+
+- **Savepoint** — a bookmark inside a transaction. `SAVEPOINT a` marks the spot, `ROLLBACK TO a` undoes only what came after it and lets the transaction carry on, and `RELEASE a` drops the bookmark. It is useful for trying something that might fail without losing the rest of the transaction; test frameworks use it to roll back after each test.
+  **Seen in:** testing each bad insert between `SAVEPOINT a` and `ROLLBACK TO a`.
+
+- **Rollback per test** — each test runs inside a transaction (or savepoint) that is rolled back at the end, so the database is back to empty for the next test without dropping and recreating tables. The database version of a fresh fixture per test.
+  **Seen in:** the `repo` fixture in `tests/conftest.py`, which calls `conn.rollback()` after each test; `PostgresLinkRepository` never commits, so the caller decides.
 
 - **A committed change can't be rolled back** — `ROLLBACK` only undoes the current, uncommitted transaction. Once a `DROP TABLE` is committed, the only way back is a backup.
   **Seen in:** recovering from an accidental drop.
@@ -54,7 +51,7 @@ Storing data in Postgres: tables, constraints and transactions.
   **Seen in:** a managed Postgres's "restore to a point in time" option.
 
 - **Schema migration** — a numbered, version-controlled file that changes the database schema one step (create a table, add a column), with an `upgrade` and usually a `downgrade`. A migration tool records in the database which migrations have run (Alembic's `alembic_version` table) and applies only the new ones, in order, so every database — your laptop, CI, production — ends up with the same schema built from files in git, and existing data is changed in place instead of being dropped and recreated.
-  **Seen in:** `migrations/versions/` and `alembic upgrade head`.
+  **Seen in:** `migrations/versions/` and `alembic upgrade head`, which connects through `MIGRATION_DATABASE_URL` (read in `migrations/env.py`).
 
 - **Fix the generator, not each output** — when a tool generates files that keep needing the same fix (Alembic's migration stubs failing ruff), change the template or add a hook once, instead of hand-fixing every generated file. Alembic's `script.py.mako` is the template, and `post_write_hooks` in `alembic.ini` runs ruff on each new revision.
   **Seen in:** `migrations/script.py.mako` and `[post_write_hooks]` in `alembic.ini`.
@@ -62,14 +59,36 @@ Storing data in Postgres: tables, constraints and transactions.
 - **An empty migration "succeeds"** — Alembic printed `Running upgrade -> 4810e9def14e, create links table` for a migration whose `upgrade()` was just `pass`: it recorded the version and changed nothing. Success messages say the step ran, not that it did anything. Make the stub `raise NotImplementedError` so a forgotten migration fails loudly, and check the result (`\d links`).
   **Seen in:** the first `create links table` revision.
 
-- **`alembic stamp`** — sets the version recorded in `alembic_version` without running any migration code. A repair tool for when the record and the real schema disagree (an empty migration was "applied", or you adopt Alembic on a database that already has tables). The version table records what Alembic believes happened, not what is actually there.
+- **`alembic stamp`** — sets the version recorded in `alembic_version` without running any migration code. It is a repair tool for when the record and the real schema disagree (an empty migration was "applied", or you adopt Alembic on a database that already has tables). The version table records what Alembic believes happened, not what is actually there.
   **Seen in:** `alembic stamp base` after the empty first migration left the record at `4810e9def14e` with no table.
 
+- **Superuser** — a role that skips every permission check: it can read any database, drop anything and create other roles. The Docker image makes `POSTGRES_USER` a superuser. Use it only for setup, never as the app's login, because whoever holds its password holds the whole server.
+  **Seen in:** `shortlink`, the role from `compose.yaml`, kept for admin work only.
+
+- **Roles and least privilege in Postgres** — give each kind of caller its own role with only what it needs: the app can `SELECT`, `INSERT` and `DELETE` on `links` but cannot `DROP` or `ALTER` it, the migration role owns the tables, and people get personal read-only logins. Only a table's owner (or a superuser) can drop it, so the app's role can't, even if it is compromised.
+  **Seen in:** `db/init/01-roles.sql` creating `shortlink_migrator` (owns the database) and `shortlink_app` (gets only row rights).
+
+- **Object owner vs database owner** — every table belongs to the role that ran `CREATE TABLE`, which is the role you logged in as. Owning the database does not make you own the tables inside it. Only the owner (or a superuser) can `ALTER` or `DROP` a table, so migrations must always run as the same owning role: a table created by the wrong role makes the next migration fail with `must be owner of table`.
+  **Seen in:** `alembic upgrade head` creating `links`, so its login decides who owns the table.
+
+- **`GRANT` and `REVOKE`** — give a role a right on an object, and take it back: `GRANT SELECT, INSERT, DELETE ON links TO shortlink_app`. A table's owner can grant rights on it without being a superuser. Keeping the grants in a migration versions them together with the table, and the migration's `downgrade` revokes exactly what its `upgrade` granted.
+  **Seen in:** the `grant app role access to links` migration (`2a994602ede6`), which gives `shortlink_app` only the three rights the endpoints use, with no `UPDATE`, `TRUNCATE` or `DROP`.
+
+- **`\du`, `\l` and `\dp`** — psql shortcuts, not SQL (like `\dt`). `\du` lists roles with their attributes (`Superuser`, `Create role`, ...), `\l` lists databases with their owners, and `\dp` ("display privileges") lists who may do what on tables, views and sequences. `\dp` also has a *Column privileges* column, for rights on single columns, and a *Policies* column, for row-level security rules.
+  **Seen in:** checking that the init script created the roles, and that `shortlink_app` got its rights on `links`.
+
+- **Access privileges column** — the compact permission list that `\l` and `\dp` print, one `grantee=rights/grantor` entry per line: *grantee* has these *rights*, given by *grantor*. An empty grantee means `PUBLIC` (every role), and an empty column means the defaults apply. Each letter is one right, and case matters:
+  - on databases: `c` connect, `C` create schemas, `T` temporary tables
+  - on tables: `r` select ("read"), `a` insert ("append"), `w` update ("write"), `d` delete, `D` truncate, `x` references (foreign keys pointing at it), `t` trigger, `m` maintain (`VACUUM`, `ANALYZE` and similar)
+
+  The owner's entry lists every letter. It is the same information as Snowflake's `SHOW GRANTS`, packed into one cell.
+  **Seen in:** `=c/shortlink` on `template1` (every role may connect) and `shortlink_app=ard/shortlink_migrator` on `links` (insert, select, delete, granted by the owner).
+
+- **Audit logging** — recording who did what, and when. Postgres can log every schema change with `log_statement = 'ddl'` and every login with `log_connections = on`; the `pgaudit` extension gives fuller, structured audit logs. It only names a person if each person has their own login: with one shared password, the log says `shortlink` did it.
+  **Seen in:** a managed database's log viewer.
+
 - **Connection pool** — a small set of database connections opened once and lent out to requests, then returned and reused. Opening a connection costs a network round trip, a login and a new server process, so connecting per request is slow; a pool makes it near-free. Each worker has its own pool, so total connections = replicas × workers × pool size, which must stay under the database's limit (`max_connections`, 100 by default) or new connections fail with `too many clients already`.
-  **Seen in:** `ConnectionPool(url, min_size=1, max_size=5)` in `main.py`.
+  **Seen in:** `ConnectionPool(url, min_size=1, max_size=5)` in `main.py`, opened only when `DATABASE_URL` is set.
 
 - **Connection pooler (PgBouncer)** — a separate service between the app and Postgres that lets thousands of app connections share a few real database connections. Managed hosts often offer one as a second, "pooled" connection URL.
   **Seen in:** a managed Postgres offering a pooled and a direct connection string.
-
-- **`INSERT ... ON CONFLICT DO NOTHING`** — an insert that skips the row, without an error, when it would break a `UNIQUE` or primary key constraint. The cursor's `rowcount` says what happened: `1` means inserted, `0` means the key was taken. The check and the insert happen in one statement, so it closes a check-then-act race. The variant `ON CONFLICT DO UPDATE` is an upsert.
-  **Seen in:** `PostgresLinkRepository.add` returning `result.rowcount == 1`.
