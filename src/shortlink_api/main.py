@@ -8,7 +8,14 @@ from typing import Annotated
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import RedirectResponse
 from psycopg_pool import ConnectionPool
-from pydantic import BaseModel, HttpUrl
+from pydantic import BaseModel, HttpUrl, UrlConstraints
+
+MAX_URL_LENGTH = 2048  # matches the CHECK in the links table
+
+
+class LinkCreate(BaseModel):
+    url: Annotated[HttpUrl, UrlConstraints(max_length=MAX_URL_LENGTH)]
+
 
 from shortlink_api.repository import (
     InMemoryLinkRepository,
@@ -50,10 +57,6 @@ def get_repo(request: Request) -> Iterator[LinkRepository]:
 
 
 Repo = Annotated[LinkRepository, Depends(get_repo, scope="function")]
-
-
-class LinkCreate(BaseModel):
-    url: HttpUrl
 
 
 @app.get("/health")
