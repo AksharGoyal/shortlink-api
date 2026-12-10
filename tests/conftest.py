@@ -44,13 +44,17 @@ def test_database_url() -> str:
     Tests never use DATABASE_URL, so they can't read or change your dev data.
     """
     url = os.environ.get("TEST_DATABASE_URL")
-    if url is None:
+    migration_url = os.environ.get("TEST_MIGRATION_DATABASE_URL")
+    if url is None or migration_url is None:
         if os.environ.get("CI"):
-            # In CI a skip would keep the build green without testing Postgres.
-            pytest.fail("TEST_DATABASE_URL must be set in CI")
-        pytest.skip("TEST_DATABASE_URL not set")
+            pytest.fail(
+                "TEST_DATABASE_URL and TEST_MIGRATION_DATABASE_URL must be set in CI"
+            )
+        pytest.skip("TEST_DATABASE_URL or TEST_MIGRATION_DATABASE_URL not set")
     with pytest.MonkeyPatch.context() as mp:
-        mp.setenv("DATABASE_URL", url)  # migrations/env.py reads DATABASE_URL
+        mp.setenv(
+            "MIGRATION_DATABASE_URL", migration_url
+        )  # migrations/env.py reads DATABASE_URL
         command.upgrade(Config(str(ALEMBIC_INI)), "head")
     return url
 

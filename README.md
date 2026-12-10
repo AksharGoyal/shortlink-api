@@ -7,11 +7,11 @@
 [![Release](https://img.shields.io/github/v/release/AksharGoyal/shortlink-api)](https://github.com/AksharGoyal/shortlink-api/releases)
 [![Project Status: WIP](https://www.repostatus.org/badges/latest/wip.svg)](https://www.repostatus.org/#wip)
 
-A small URL shortener API built with FastAPI. It is a learning project that grows one feature at a time, covering REST design, validation, testing and CI.
+A small URL shortener API built with FastAPI. It is a learning project that grows one feature at a time, covering REST design, validation, testing, CI and Postgres storage.
 
 ## Status
 
-Version `0.1.0`. Links are stored **in memory**, so they are lost whenever the server restarts. Persistence, rate limiting and versioned routes (`/v1`) are planned but not built yet.
+Version `0.2.0`. Links are stored in Postgres when `DATABASE_URL` is set (see [Database](#database)). Without it, they are kept **in memory** and lost whenever the server restarts. Rate limiting and versioned routes (`/v1`) are planned but not built yet. See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
 
 ## Quickstart
 
@@ -36,9 +36,7 @@ The API answers at `http://127.0.0.1:8000`, and interactive docs are at `http://
 
 Invalid input returns `422`. An unknown code returns `404` with `{"detail": "Link not found"}`. In the unlikely case that no free code is found, `POST /links` returns `503`. Posting the same URL twice creates two separate links, each with its own code.
 
-See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
-
-## Example
+### Example
 
 Create a link:
 
@@ -78,14 +76,15 @@ Install the pre-commit hooks once after cloning, so formatting and lint fixes ru
 uv run pre-commit install
 ```
 
-### Database
+CI runs the same checks on every pull request, in two workflows (`Lint` and `Test`), and `main` only accepts changes that pass them.
+
+## Database
 
 When `DATABASE_URL` is set, the app stores links in Postgres and they survive restarts. Without it, links live in memory and are lost when the server stops. Postgres runs in Docker:
 
 ```bash
 docker compose up -d                                          # start Postgres on localhost:5433
 cp .env.example .env                                          # local connection settings
-docker compose exec db createdb -U shortlink shortlink_test   # once: a separate database for tests
 uv run --env-file .env alembic upgrade head                   # create the tables in the dev database
 uv run --env-file .env fastapi dev src/shortlink_api/main.py  # run the app against Postgres
 uv run --env-file .env pytest                                 # run all tests, Postgres included
@@ -93,7 +92,9 @@ uv run --env-file .env pytest                                 # run all tests, P
 
 Without `--env-file .env`, the Postgres tests are skipped locally. CI always runs them.
 
-CI runs the same checks on every pull request, and `main` only accepts changes that pass them.
+On its first start, Postgres runs the scripts in `db/init/`: they create the `shortlink_migrator` and `shortlink_app` roles and the `shortlink_test` database. They run only on an empty volume. After changing them, recreate the volume with `docker compose down -v` (this deletes your local data).
+
+Migrations connect through `MIGRATION_DATABASE_URL`, separate from the app's `DATABASE_URL`, so they can run as the role that owns the tables. A migration grants `shortlink_app` only `SELECT`, `INSERT` and `DELETE` on `links`.
 
 ## Glossary
 
