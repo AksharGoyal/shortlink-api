@@ -108,3 +108,14 @@ def test_create_link_returns_503_when_no_free_code(client, monkeypatch):
     response = client.post("/links", json={"url": "https://second.example"})
     assert response.status_code == 503
     assert response.json() == {"detail": "Could not generate a unique code"}
+
+
+def test_create_link_accepts_url_of_exactly_2048_chars(client):
+    url = "https://example.com/" + "a" * 2028
+    assert client.post("/links", json={"url": url}).status_code == 201
+
+
+def test_create_link_rejects_url_over_2048_chars(client):
+    url = "https://example.com/" + "a" * 2029  # 2049 characters
+    response = client.post("/links", json={"url": url})
+    assert response.status_code == 422

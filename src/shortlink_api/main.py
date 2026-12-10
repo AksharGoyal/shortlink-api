@@ -10,18 +10,17 @@ from fastapi.responses import RedirectResponse
 from psycopg_pool import ConnectionPool
 from pydantic import BaseModel, HttpUrl, UrlConstraints
 
-MAX_URL_LENGTH = 2048  # matches the CHECK in the links table
-
-
-class LinkCreate(BaseModel):
-    url: Annotated[HttpUrl, UrlConstraints(max_length=MAX_URL_LENGTH)]
-
-
 from shortlink_api.repository import (
     InMemoryLinkRepository,
     LinkRepository,
     PostgresLinkRepository,
 )
+
+MAX_URL_LENGTH = 2048  # matches the CHECK in the links table
+
+
+class LinkCreate(BaseModel):
+    url: Annotated[HttpUrl, UrlConstraints(max_length=MAX_URL_LENGTH)]
 
 
 @asynccontextmanager
