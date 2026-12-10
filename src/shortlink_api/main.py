@@ -70,8 +70,7 @@ def create_link(payload: LinkCreate, repo: Repo) -> dict[str, str]:
     url = str(payload.url)
     for _ in range(MAX_ATTEMPTS):
         code = generate_code()
-        if code not in RESERVED_CODES and repo.get(code) is None:
-            repo.add(code, url)
+        if code not in RESERVED_CODES and repo.add(code, url):
             return {"code": code, "url": url}
     raise HTTPException(status_code=503, detail="Could not generate a unique code")
 

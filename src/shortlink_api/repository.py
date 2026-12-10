@@ -10,8 +10,11 @@ class LinkRepository(Protocol):
         """Return the URL for `code`, or None if there is no such link."""
         ...
 
-    def add(self, code: str, url: str) -> None:
-        """Store a new link. The caller makes sure `code` is valid and unused."""
+    def add(self, code: str, url: str) -> bool:
+        """Store a new link and return True, or return False and store nothing if
+        `code` is already taken. The check and the insert are one operation, so two
+        callers racing for the same code cannot both succeed. The caller makes sure
+        `code` is valid."""
         ...
 
     def delete(self, code: str) -> bool:
@@ -36,8 +39,11 @@ class InMemoryLinkRepository:
     def get(self, code: str) -> str | None:
         return self._links.get(code)
 
-    def add(self, code: str, url: str) -> None:
+    def add(self, code: str, url: str) -> bool:
+        if code in self._links:
+            return False
         self._links[code] = url
+        return True
 
     def delete(self, code: str) -> bool:
         return self._links.pop(code, None) is not None
@@ -66,8 +72,12 @@ class PostgresLinkRepository:
         ).fetchone()
         return row[0] if row else None
 
-    def add(self, code: str, url: str) -> None:
-        self._conn.execute("INSERT INTO links (code, url) VALUES (%s, %s)", (code, url))
+    def add(self, code: str, url: str) -> bool:
+        result = self._conn.execute(
+            "INSERT INTO links (code, url) VALUES (%s, %s) ON CONFLICT (code) DO NOTHING",
+            (code, url),
+        )
+        return result.rowcount == 1
 
     def delete(self, code: str) -> bool:
         result = self._conn.execute("DELETE FROM links WHERE code = %s", (code,))

@@ -80,13 +80,14 @@ uv run pre-commit install
 
 ### Database
 
-The app still stores links in memory, but the Postgres storage and its tests need a database. Postgres runs in Docker:
+When `DATABASE_URL` is set, the app stores links in Postgres and they survive restarts. Without it, links live in memory and are lost when the server stops. Postgres runs in Docker:
 
 ```bash
 docker compose up -d                                          # start Postgres on localhost:5433
 cp .env.example .env                                          # local connection settings
 docker compose exec db createdb -U shortlink shortlink_test   # once: a separate database for tests
 uv run --env-file .env alembic upgrade head                   # create the tables in the dev database
+uv run --env-file .env fastapi dev src/shortlink_api/main.py  # run the app against Postgres
 uv run --env-file .env pytest                                 # run all tests, Postgres included
 ```
 

@@ -70,3 +70,6 @@ Storing data in Postgres: tables, constraints and transactions.
 
 - **Connection pooler (PgBouncer)** — a separate service between the app and Postgres that lets thousands of app connections share a few real database connections. Managed hosts often offer one as a second, "pooled" connection URL.
   **Seen in:** a managed Postgres offering a pooled and a direct connection string.
+
+- **`INSERT ... ON CONFLICT DO NOTHING`** — an insert that skips the row, without an error, when it would break a `UNIQUE` or primary key constraint. The cursor's `rowcount` says what happened: `1` means inserted, `0` means the key was taken. The check and the insert happen in one statement, so it closes a check-then-act race. The variant `ON CONFLICT DO UPDATE` is an upsert.
+  **Seen in:** `PostgresLinkRepository.add` returning `result.rowcount == 1`.

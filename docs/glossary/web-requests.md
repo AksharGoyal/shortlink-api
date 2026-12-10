@@ -24,3 +24,12 @@ Imagine a restaurant. Keep this picture in mind for the next four entries.
 
 - **Load balancer** — the front door that receives every request and hands it to one of the replicas, so clients see a single address however many copies are running.
   **Seen in:** the one URL a hosting platform gives you.
+
+- **Uvicorn** — the ASGI server that actually listens on the port, reads HTTP requests and hands them to your FastAPI `app`. `fastapi dev` and `fastapi run` start Uvicorn for you, which is why responses carry `server: uvicorn`.
+  **Seen in:** `server: uvicorn` in `curl -i` output.
+
+- **CDN (content delivery network)** — a company (Cloudflare, Fastly, Akamai) with servers in many cities that sits in front of a website, answers from the copy nearest you and caches responses. Headers give it away: `server: cloudflare`, `cf-cache-status: HIT` (served from cache), `cf-ray: ...-FRA` (answered by the Frankfurt location).
+  **Seen in:** the second hop of `curl -iL` to example.com.
+
+- **`server` and other response headers** — every HTTP response starts with a status line and headers about it: `server` names the software that answered, `content-length` the body size (`0` for a redirect), `location` where to go next, `age` how long a cached copy has been stored. Each hop of a redirect is a separate response with its own headers.
+  **Seen in:** `curl -i` and `curl -iL`.
