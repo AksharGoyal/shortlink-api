@@ -1,6 +1,6 @@
 # How a web request travels
 
-What happens between a browser and your code.
+What happens between a browser and your code, and how a running app scales to more traffic.
 
 Imagine a restaurant. Keep this picture in mind for the next four entries.
 
@@ -16,20 +16,20 @@ Imagine a restaurant. Keep this picture in mind for the next four entries.
 - **ASGI** — the standard order-slip format. It is a rule that says how a server hands a request to an app. Because every server and app follows it, you can swap one for another without changing your code. The "A" (asynchronous) means one worker can serve many customers while it waits on something slow, instead of standing idle. Its older cousin, WSGI, handles one thing at a time.
   **Seen in:** the `app` object that the server imports and calls on every request.
 
-- **Replica** — one complete running copy of the app, usually its own container or machine. Several replicas behind a load balancer share the traffic and keep the service up if one dies. Autoscaling adds or removes replicas as traffic changes. Replicas share nothing in memory, which is why links must live in a database.
-  **Seen in:** a hosting dashboard showing "3 instances".
-
-- **Worker (process)** — one Python process inside a replica that handles requests. A replica often runs several workers (one per CPU core) because one Python process mostly uses one core. Each worker has its own memory: its own dict, its own connection pool.
-  **Seen in:** `fastapi run --workers 4`.
-
-- **Load balancer** — the front door that receives every request and hands it to one of the replicas, so clients see a single address however many copies are running.
-  **Seen in:** the one URL a hosting platform gives you.
-
 - **Uvicorn** — the ASGI server that actually listens on the port, reads HTTP requests and hands them to your FastAPI `app`. `fastapi dev` and `fastapi run` start Uvicorn for you, which is why responses carry `server: uvicorn`.
   **Seen in:** `server: uvicorn` in `curl -i` output.
+
+- **`server` and other response headers** — every HTTP response starts with a status line and headers about it: `server` names the software that answered, `content-length` the body size (`0` for a redirect), `location` where to go next, `age` how long a cached copy has been stored. Each hop of a redirect is a separate response with its own headers.
+  **Seen in:** `curl -i` and `curl -iL`.
 
 - **CDN (content delivery network)** — a company (Cloudflare, Fastly, Akamai) with servers in many cities that sits in front of a website, answers from the copy nearest you and caches responses. Headers give it away: `server: cloudflare`, `cf-cache-status: HIT` (served from cache), `cf-ray: ...-FRA` (answered by the Frankfurt location).
   **Seen in:** the second hop of `curl -iL` to example.com.
 
-- **`server` and other response headers** — every HTTP response starts with a status line and headers about it: `server` names the software that answered, `content-length` the body size (`0` for a redirect), `location` where to go next, `age` how long a cached copy has been stored. Each hop of a redirect is a separate response with its own headers.
-  **Seen in:** `curl -i` and `curl -iL`.
+- **Replica** — one complete running copy of the app, usually its own container or machine. Several replicas behind a load balancer share the traffic and keep the service up if one dies. Autoscaling adds or removes replicas as traffic changes. Replicas share nothing in memory, which is why links must live in a database.
+  **Seen in:** a hosting dashboard showing "3 instances".
+
+- **Load balancer** — the front door that receives every request and hands it to one of the replicas, so clients see a single address however many copies are running.
+  **Seen in:** the one URL a hosting platform gives you.
+
+- **Worker (process)** — one Python process inside a replica that handles requests. A replica often runs several workers (one per CPU core) because one Python process mostly uses one core. Each worker has its own memory: its own dict, its own connection pool.
+  **Seen in:** `fastapi run --workers 4`.
