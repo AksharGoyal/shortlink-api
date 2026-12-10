@@ -1,6 +1,6 @@
 [project]
 name = "shortlink-api"
-version = "0.1.1"
+version = "0.2.0"
 description = "A URL shortener API in Python with FastAPI. Learning project covering REST design, validation, and rate-limiting."
 readme = "README.md"
 authors = [
