@@ -100,3 +100,4 @@ Habits for keeping changes small, clear and reviewable.
 
 - **Defense in depth** — enforce an important rule in more than one layer, so one layer's bug doesn't let bad data through. The API validates the URL with Pydantic, and the database `CHECK` rejects it again. The cost is that the rule now lives in two places, so keep the two in step, ideally with a test.
   **Seen in:** URL and code rules checked in both `main.py` and the table definition.
+  **Seen in:** the URL length limit drifting apart: Pydantic's `HttpUrl` allows 2083 characters by default and the `CHECK` allows 2048, so URLs in between returned `500`. `UrlConstraints(max_length=MAX_URL_LENGTH)` brings them back in step.

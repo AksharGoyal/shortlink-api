@@ -29,7 +29,7 @@ The API answers at `http://127.0.0.1:8000`, and interactive docs are at `http://
 | Method | Path | Does | Success |
 |---|---|---|---|
 | `GET` | `/health` | Reports that the service is up | `200` |
-| `POST` | `/links` | Creates a short link from `{"url": "..."}` | `201` |
+| `POST` | `/links` | Creates a short link from `{"url": "..."}` (`http` or `https`, at most 2048 characters) | `201` |
 | `GET` | `/links` | Lists links, paginated with `limit` (1–100, default 20) and `offset` | `200` |
 | `DELETE` | `/links/{code}` | Deletes a link | `204` |
 | `GET` | `/{code}` | Redirects to the original URL | `302` |
