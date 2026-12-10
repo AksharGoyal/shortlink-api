@@ -64,3 +64,12 @@ Storing data in Postgres: tables, constraints and transactions.
 
 - **`alembic stamp`** — sets the version recorded in `alembic_version` without running any migration code. A repair tool for when the record and the real schema disagree (an empty migration was "applied", or you adopt Alembic on a database that already has tables). The version table records what Alembic believes happened, not what is actually there.
   **Seen in:** `alembic stamp base` after the empty first migration left the record at `4810e9def14e` with no table.
+
+- **Connection pool** — a small set of database connections opened once and lent out to requests, then returned and reused. Opening a connection costs a network round trip, a login and a new server process, so connecting per request is slow; a pool makes it near-free. Each worker has its own pool, so total connections = replicas × workers × pool size, which must stay under the database's limit (`max_connections`, 100 by default) or new connections fail with `too many clients already`.
+  **Seen in:** `ConnectionPool(url, min_size=1, max_size=5)` in `main.py`.
+
+- **Connection pooler (PgBouncer)** — a separate service between the app and Postgres that lets thousands of app connections share a few real database connections. Managed hosts often offer one as a second, "pooled" connection URL.
+  **Seen in:** a managed Postgres offering a pooled and a direct connection string.
+
+- **`INSERT ... ON CONFLICT DO NOTHING`** — an insert that skips the row, without an error, when it would break a `UNIQUE` or primary key constraint. The cursor's `rowcount` says what happened: `1` means inserted, `0` means the key was taken. The check and the insert happen in one statement, so it closes a check-then-act race. The variant `ON CONFLICT DO UPDATE` is an upsert.
+  **Seen in:** `PostgresLinkRepository.add` returning `result.rowcount == 1`.

@@ -1,14 +1,42 @@
+import os
 import secrets
 import string
+from collections.abc import AsyncGenerator, Iterator
+from contextlib import asynccontextmanager
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import RedirectResponse
-from pydantic import BaseModel, HttpUrl
+from psycopg_pool import ConnectionPool
+from pydantic import BaseModel, HttpUrl, UrlConstraints
 
-from shortlink_api.repository import InMemoryLinkRepository, LinkRepository
+MAX_URL_LENGTH = 2048  # matches the CHECK in the links table
 
-app = FastAPI()
+
+class LinkCreate(BaseModel):
+    url: Annotated[HttpUrl, UrlConstraints(max_length=MAX_URL_LENGTH)]
+
+
+from shortlink_api.repository import (
+    InMemoryLinkRepository,
+    LinkRepository,
+    PostgresLinkRepository,
+)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
+    url = os.environ.get("DATABASE_URL")
+    if url is None:
+        app.state.pool = None
+        yield
+        return
+    with ConnectionPool(url, min_size=1, max_size=5) as pool:
+        app.state.pool = pool
+        yield
+
+
+app = FastAPI(lifespan=lifespan)
 
 ALPHABET = string.ascii_letters + string.digits
 CODE_LENGTH = 6
@@ -16,18 +44,19 @@ MAX_ATTEMPTS = 10
 RESERVED_CODES = {"health", "links", "docs", "redoc", "openapi.json"}
 
 
-_repo = InMemoryLinkRepository()
+_memory_repo = InMemoryLinkRepository()
 
 
-def get_repo() -> LinkRepository:
-    return _repo
+def get_repo(request: Request) -> Iterator[LinkRepository]:
+    pool = request.app.state.pool
+    if pool is None:
+        yield _memory_repo
+        return
+    with pool.connection() as conn:
+        yield PostgresLinkRepository(conn)
 
 
-Repo = Annotated[LinkRepository, Depends(get_repo)]
-
-
-class LinkCreate(BaseModel):
-    url: HttpUrl
+Repo = Annotated[LinkRepository, Depends(get_repo, scope="function")]
 
 
 @app.get("/health")
@@ -44,8 +73,7 @@ def create_link(payload: LinkCreate, repo: Repo) -> dict[str, str]:
     url = str(payload.url)
     for _ in range(MAX_ATTEMPTS):
         code = generate_code()
-        if code not in RESERVED_CODES and repo.get(code) is None:
-            repo.add(code, url)
+        if code not in RESERVED_CODES and repo.add(code, url):
             return {"code": code, "url": url}
     raise HTTPException(status_code=503, detail="Could not generate a unique code")
 

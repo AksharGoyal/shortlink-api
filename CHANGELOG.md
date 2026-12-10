@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Links are stored in Postgres when `DATABASE_URL` is set, so they survive restarts. Without it, links are kept in memory as before.
+
+### Fixed
+
+- Two requests that generate the same code at the same moment no longer fail with `500`. The code is claimed in one database operation, and the losing request draws a new code.
+- URLs longer than 2048 characters are rejected with `422`. Without this limit, a long URL passed validation and then failed in the database with `500`.
+
 ## [0.1.1] - 2026-12-05
 
 ### Fixed

@@ -58,3 +58,17 @@ def test_list_links_paginates(repo: LinkRepository) -> None:
 def test_list_links_offset_past_end_returns_empty(repo: LinkRepository) -> None:
     add_links(repo, 5)
     assert repo.list_links(3, 10) == []
+
+
+def test_add_existing_code_returns_false_and_keeps_original(
+    repo: LinkRepository,
+) -> None:
+    assert repo.add("abc123", "https://example.com/") is True
+    assert repo.add("abc123", "https://example.org/") is False
+    assert repo.get("abc123") == "https://example.com/"
+
+
+def test_create_link_rejects_url_over_2048_chars(client):
+    url = "https://example.com/" + "a" * 2029  # 2049 characters
+    response = client.post("/links", json={"url": url})
+    assert response.status_code == 422

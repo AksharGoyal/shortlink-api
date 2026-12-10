@@ -87,6 +87,10 @@ Habits for keeping changes small, clear and reviewable.
 
 - **Check-then-act race** — "check whether X exists, then act on it" in two steps leaves a gap where another request can change X in between. One operation that does both and reports the result (`delete` returning `bool`, or an insert the database rejects on a duplicate key) closes the gap.
   **Seen in:** `delete_link` making one `repo.delete(code)` call instead of a check and then a delete.
+  **Seen in:** `create_link` calling `repo.add(code, url)` and using its `bool`, instead of `repo.get(code)` and then `repo.add`.
+
+- **EAFP: just try, then handle the failure** — "easier to ask forgiveness than permission". Instead of checking first ("is this code free?") and then acting, attempt the action and handle the "no" it reports. The check can go stale before the action runs; the answer the action itself gives cannot. The opposite style is LBYL, "look before you leap".
+  **Seen in:** `if code not in RESERVED_CODES and repo.add(code, url):` in `create_link`.
 
 - **Import groups (`I001`)** — imports go in three blocks separated by a blank line: the standard library (`secrets`, `typing`), third-party packages (`fastapi`, `pydantic`), then your own package (`shortlink_api`), each sorted alphabetically. `ruff check --fix` sorts them for you.
   **Seen in:** the top of `main.py`.
@@ -96,3 +100,4 @@ Habits for keeping changes small, clear and reviewable.
 
 - **Defense in depth** — enforce an important rule in more than one layer, so one layer's bug doesn't let bad data through. The API validates the URL with Pydantic, and the database `CHECK` rejects it again. The cost is that the rule now lives in two places, so keep the two in step, ideally with a test.
   **Seen in:** URL and code rules checked in both `main.py` and the table definition.
+  **Seen in:** the URL length limit drifting apart: Pydantic's `HttpUrl` allows 2083 characters by default and the `CHECK` allows 2048, so URLs in between returned `500`. `UrlConstraints(max_length=MAX_URL_LENGTH)` brings them back in step.
