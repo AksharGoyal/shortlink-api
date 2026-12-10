@@ -8,7 +8,9 @@ from sqlalchemy import engine_from_config, pool
 # access to the values within the .ini file in use.
 config = context.config
 
-url = os.environ["DATABASE_URL"].replace("postgresql://", "postgresql+psycopg://", 1)
+url = os.environ["MIGRATION_DATABASE_URL"].replace(
+    "postgresql://", "postgresql+psycopg://", 1
+)
 config.set_main_option("sqlalchemy.url", url)
 
 # Interpret the config file for Python logging.
