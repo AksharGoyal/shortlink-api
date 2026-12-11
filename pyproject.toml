@@ -9,13 +9,14 @@ authors = [
 requires-python = ">=3.13"
 dependencies = [
     "alembic>=1.20.1",
+    "fastapi-cloud-cli>=0.29.2",
     "fastapi[standard]>=0.165.0",
     "psycopg-pool>=3.3.3",
     "psycopg[binary]>=3.3.9",
 ]
 
 [tool.uv]
-required-version = "==0.13.13"
+required-version = ">=0.13.10,<0.14"
 
 [tool.fastapi]
 entrypoint = "shortlink_api.main:app"

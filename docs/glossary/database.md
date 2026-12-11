@@ -107,3 +107,6 @@ Storing data in Postgres: tables and constraints, transactions, migrations, role
 
 - **Scale to zero** — a serverless database (Neon's free plan) stops its compute after a few minutes without queries and starts it again on the next connection. It saves cost, but the first query after a pause waits for the wake-up (around half a second), and open idle connections are cut with `terminating connection due to administrator command`. Clients should reconnect and retry.
   **Seen in:** a psql session to Neon dropping after a few idle minutes, then reconnecting with `Attempting reset: Succeeded`.
+
+- **Stale pooled connections** — a pool keeps connections open between requests, but the server can close them behind its back: a serverless database suspending (scale to zero), a restart, a network timeout. The next request then gets a dead connection and fails. `ConnectionPool(..., check=ConnectionPool.check_connection)` makes the pool test each connection with a tiny query before lending it out, and replace it if it is dead, at the cost of one quick round trip.
+  **Seen in:** the app's pool in `main.py`, which talks to Neon, a database that drops idle connections when it sleeps.
