@@ -14,4 +14,5 @@ Read in this order if you are new; each page builds on the ones before it.
 - [Testing](testing.md) — test habits, pytest fixtures, and testing against a real database.
 - [Databases](database.md) — Postgres constraints, transactions, migrations, roles and connection pools.
 - [Containers](containers.md) — running Postgres locally with Docker Compose.
+- [Deployment](deployment.md) — the hosting platform, secrets, regions and the safe order of deploy steps.
 - [Working habits](practices.md) — small reviewable changes, git habits, and design principles such as the repository pattern.

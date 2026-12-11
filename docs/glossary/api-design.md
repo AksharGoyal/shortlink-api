@@ -28,14 +28,17 @@ How the endpoints are shaped: URLs, methods, validation, status codes and list r
 - **Pydantic model (declarative validation)** — a class that *describes* valid input instead of checking it with `if` statements. `url: HttpUrl` alone rejects anything that isn't an `http` or `https` URL, before your function even runs. The same model also builds the `/docs` page.
   **Seen in:** `LinkCreate` in `src/shortlink_api/main.py`.
 
+- **OpenAPI schema and `include_in_schema`** — FastAPI describes every route in a machine-readable OpenAPI document at `/openapi.json`. The interactive `/docs` page and client generators (tools that write code to call the API, for example a TypeScript client for a frontend) are built from it, so it works as the published contract. `include_in_schema=True` is the default; `False` keeps a working route out of the document. List what API users rely on; leave out conveniences and internals such as a redirect to the docs or a debug route.
+  **Seen in:** `@app.get("/", include_in_schema=False)` redirecting to `/docs`.
+
 - **201 vs 200** — `201 Created` says "something new now exists"; `200 OK` only says "here is a result". A create endpoint returns `201` so clients and tools can tell the difference.
   **Seen in:** `@app.post("/links", status_code=201)`.
 
 - **`204 No Content`** — success with deliberately no body. It fits `DELETE`: once the link is gone there is nothing useful to send back, and `204` tells the client not to look for a body.
   **Seen in:** `DELETE /links/{code}`.
 
-- **Redirect: 301 vs 302** — both say "go to this other address". `301` means "moved for good", so browsers remember it and may stop asking you. `302` means "just for now", so browsers ask you every time. We use `302` so we can count clicks and change a link's target later.
-  **Seen in:** the response to `GET /{code}`; browser DevTools → Network → Status column.
+- **Redirect: 301 vs 302 vs 307** — all say "go to this other address", and the `Location` header says where. `301` means "moved for good", so browsers remember it and may stop asking you. `302` means "just for now", so browsers ask you every time. `307` is also temporary, but promises the client keeps the same method and body (a `POST` stays a `POST`); it is what FastAPI's `RedirectResponse` sends by default. We use `302` for short links, so we can count clicks and change a link's target later, and `307` for `/` → `/docs`, so we can replace it with a landing page later without browsers having cached the old answer.
+  **Seen in:** the responses to `GET /{code}` and `GET /`; browser DevTools → Network → Status column.
 
 - **`Location` header** — where a redirect actually says "go here". The status code (`302`) tells the browser *that* it should go somewhere; the `Location` header tells it *where*. Tests for a redirect check both.
   **Seen in:** `response.headers["location"]` in `tests/test_links.py`.

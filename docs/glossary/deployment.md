@@ -1,0 +1,27 @@
+# Deployment
+
+How the app goes from a laptop to a public URL: the hosting platform, secrets, and the order of steps that keeps a deploy safe.
+
+- **Platform as a service (PaaS)** — a host that takes your code, builds it and runs it, so you never manage servers. You give it the code and settings; it gives you a URL, scaling and restarts. FastAPI Cloud, Render and Heroku are examples. The trade-off is less control over the machine, and features such as regions arrive on the platform's schedule.
+  **Seen in:** deploying shortlink-api to FastAPI Cloud with `fastapi deploy`.
+
+- **Entrypoint** — the `module:object` path that tells a server or platform which app to run, such as `shortlink_api.main:app` (the `app` object in `shortlink_api/main.py`). Tools guess common layouts (`main.py`, `app/main.py`); a src layout needs it written down. Leave `src` out: the package is installed, so it is imported by package name.
+  **Seen in:** `[tool.fastapi] entrypoint = "shortlink_api.main:app"` in `pyproject.toml`, checked locally with a bare `fastapi dev`.
+
+- **What a deploy uploads** — deploy tools send your project folder, minus what `.gitignore` lists (and anything in a tool-specific ignore file such as `.fastapicloudignore`). That is why `.env` must stay in `.gitignore`: otherwise local passwords would be uploaded too. Local link folders that a tool writes (such as `.fastapicloud/`) also go in `.gitignore`; CI gets the same information from secrets.
+  **Seen in:** `.env` and `.fastapicloud/` in `.gitignore`.
+
+- **Environment variable vs secret** — both reach the app as environment variables. A secret is also encrypted at rest and hidden after you save it, so nobody can read it back from the dashboard. Mark passwords and connection strings as secrets when you create them; FastAPI Cloud, for one, cannot turn a plain variable into a secret later.
+  **Seen in:** `DATABASE_URL` stored as a secret in FastAPI Cloud, holding the app role's pooled Neon URL.
+
+- **Database region next to the app** — put the database in the same cloud region as the app, not near the users. A visitor's request crosses the distance once, but the app talks to the database several times per request, so a far database multiplies the delay.
+  **Seen in:** Neon's `us-east-1` region, chosen to match where the app runs.
+
+- **Configure before the first deploy** — set required settings (secrets, URLs) before the code first runs in production, so it never starts in a half-configured state. Create the app in the dashboard, add the secrets, then deploy and link to that app.
+  **Seen in:** adding `DATABASE_URL` in FastAPI Cloud before the first `fastapi deploy`, because without it the app silently falls back to memory.
+
+- **Deploy from `main`** — ship only commits that went through review and CI on the protected branch, so production always matches a known, checked version of the code. A deploy from a local branch ships whatever happens to be on your laptop.
+  **Seen in:** merging the FastAPI Cloud config PR first, then running `fastapi deploy` from an up-to-date `main`.
+
+- **Migrate before you deploy** — run the database migrations first, then release the code that uses them. New code that reads a column that doesn't exist yet fails on every request; old code keeps working against a schema with an extra column. So each schema change must be safe for the code already running.
+  **Seen in:** running `alembic upgrade head` on Neon as `shortlink_migrator` before the app's first deploy.
