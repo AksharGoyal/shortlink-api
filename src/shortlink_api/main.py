@@ -5,8 +5,9 @@ from collections.abc import AsyncGenerator, Iterator
 from contextlib import asynccontextmanager
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Security
 from fastapi.responses import RedirectResponse
+from fastapi.security import APIKeyHeader
 from psycopg_pool import ConnectionPool
 from pydantic import BaseModel, HttpUrl, UrlConstraints
 
@@ -60,6 +61,19 @@ def get_repo(request: Request) -> Iterator[LinkRepository]:
 Repo = Annotated[LinkRepository, Depends(get_repo, scope="function")]
 
 
+api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
+
+
+def require_admin(key: Annotated[str | None, Security(api_key_header)]) -> None:
+    expected = os.environ.get("ADMIN_API_KEY")
+    if (
+        not expected
+        or key is None
+        or not secrets.compare_digest(key.encode(), expected.encode())
+    ):  # refuse: no expected key, no key sent, or not equal (constant time)
+        raise HTTPException(status_code=401, detail="Invalid or missing API key")
+
+
 @app.get("/health")
 def health_check() -> dict[str, str]:
     return {"status": "ok"}
@@ -84,7 +98,7 @@ def create_link(payload: LinkCreate, repo: Repo) -> dict[str, str]:
     raise HTTPException(status_code=503, detail="Could not generate a unique code")
 
 
-@app.get("/links")
+@app.get("/links", dependencies=[Depends(require_admin)])
 def list_links(
     repo: Repo,
     limit: int = Query(20, ge=1, le=100),
@@ -97,7 +111,7 @@ def list_links(
     }
 
 
-@app.delete("/links/{code}", status_code=204)
+@app.delete("/links/{code}", status_code=204, dependencies=[Depends(require_admin)])
 def delete_link(code: str, repo: Repo) -> None:
     if not repo.delete(code):
         raise HTTPException(status_code=404, detail="Link not found")

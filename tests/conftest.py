@@ -70,3 +70,9 @@ def repo(request: pytest.FixtureRequest) -> Iterator[LinkRepository]:
             yield PostgresLinkRepository(conn)
         finally:
             conn.rollback()  # undo the test's writes; leaving `with` would commit
+
+
+@pytest.fixture
+def admin_headers(monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
+    monkeypatch.setenv("ADMIN_API_KEY", "test-key")
+    return {"X-API-Key": "test-key"}

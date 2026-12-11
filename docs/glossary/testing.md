@@ -5,6 +5,9 @@ Writing tests that can actually catch mistakes: habits, pytest fixtures, and tes
 - **TDD (test-driven development)** — write the test first and watch it fail (*red*), write just enough code to make it pass (*green*), then tidy up (*refactor*). Seeing it fail first proves the test can catch a mistake. A test that has never failed might be testing nothing.
   **Seen in:** `tests/test_health.py` before `src/shortlink_api/main.py` existed.
 
+- **A test must fail for the right reason** — a passing test only proves something if it would fail when that thing breaks. "Wrong key → `401`" passes even with a broken comparison if no key is configured, because the "key unset" rule refuses first. Set up exactly the state the test is about (here: a configured key), so only the behaviour under test can make it pass.
+  **Seen in:** the wrong-key test using the `admin_headers` fixture to configure `ADMIN_API_KEY` before sending a different key.
+
 - **Fake it, then make it** — in TDD's green step, return a hard-coded value (`"abc123"`) to pass, then write a test the fake can't pass (two links must get different codes). Each real behaviour ends up pinned by a test.
   **Seen in:** the first version of `create_link`.
 
@@ -67,6 +70,12 @@ Writing tests that can actually catch mistakes: habits, pytest fixtures, and tes
 - **Fixture caching** — within one test, pytest builds each fixture once and gives the same instance to everything that asks for it. `make_link` and the test both request `client`, so they talk to the same app. The default `function` scope means the next test gets fresh copies.
   **Seen in:** `make_link(client)` in `tests/conftest.py` and tests that take both `client` and `make_link`.
 
+- **Fixtures share one object (aliasing)** — because pytest builds each fixture once per test, two fixtures that depend on `client` get the *same* client object. If one of them changes it (for example adds a default header), the change shows up everywhere that object is used in that test, including places that meant to send no key. Build a separate object when a fixture needs different behaviour.
+  **Seen in:** an `admin_client` fixture that would make the plain `client` send the admin key too if it mutated `client.headers`.
+
+- **Tests use fake secrets** — a test sets its own made-up secret (`"test-key"`) instead of reading the real one from the env file. Tests then pass anywhere (CI has no access to your real key), the real key never appears in test output or CI logs, and changing the real key never breaks a test.
+  **Seen in:** the `admin_headers` fixture setting `ADMIN_API_KEY` to `"test-key"`.
+
 - **Shared state between tests** — when every test talks to the same store, links created by one test are still there in the next. A list test that expects 2 links might see 5, and the result depends on which tests ran first. Each test should start from a known, empty state.
   **Seen in:** the list tests in `tests/test_links.py`, back when every test shared one `links` dict.
   **Fixed by:** giving each test a fresh repository through `dependency_overrides` (see the next entry).
@@ -76,6 +85,15 @@ Writing tests that can actually catch mistakes: habits, pytest fixtures, and tes
 
 - **Monkeypatching (mocking)** — temporarily replacing a function in a test with a fake that returns what you choose, so you can force rare situations such as a random collision. pytest's built-in `monkeypatch` fixture restores the original after the test. The code under test needs a seam to patch: here, code generation is pulled out into `generate_code()`.
   **Seen in:** `monkeypatch.setattr("shortlink_api.main.generate_code", ...)`.
+
+- **Return value vs side effect** — a function's *return value* is what it hands back to the caller. A *side effect* is any change it makes to the world outside itself: setting an environment variable, writing a database row, printing, sending a request. `len(x)` only returns; `print(x)` only has a side effect; `dict.pop(k)` does both. Side effects are why tests need setup and cleanup, and why "pure" functions (return value only) are the easiest to test.
+  **Seen in:** the `admin_headers` fixture, whose side effect sets `ADMIN_API_KEY` and whose return value is the header to send.
+
+- **`monkeypatch.setenv` / `delenv`** — set or remove an environment variable for one test only; pytest restores the original afterwards. Use it to test code that reads settings from the environment, without touching your real shell or env file. `@pytest.mark.usefixtures("name")` runs a fixture for its side effect when the test doesn't need its return value.
+  **Seen in:** the `admin_headers` fixture, and the test that removes `ADMIN_API_KEY` to check the admin routes fail closed.
+
+- **Fixture as a parameter vs `usefixtures`** — both run the fixture before the test. A parameter also hands its return value to the test; `@pytest.mark.usefixtures` only runs it, which states "I need the side effect, not the value". Neither is wrong. Use a parameter when the test reads the value, `usefixtures` when it only needs the setup: the difference then tells the reader something.
+  **Seen in:** admin tests that send the key take `admin_headers` as a parameter; the `401` tests that only need the server's key configured use `@pytest.mark.usefixtures("admin_headers")`.
 
 - **Pure refactor** — changing the shape of code without changing its behaviour; the existing tests must pass unchanged. Commit it separately from behaviour changes, so each commit does one thing.
   **Seen in:** `refactor: extract generate_code`.

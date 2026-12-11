@@ -11,7 +11,7 @@ A small URL shortener API built with FastAPI. It is a learning project that grow
 
 ## Status
 
-Version `0.3.0`, live at https://shortlink-api.fastapicloud.dev (interactive docs at [`/docs`](https://shortlink-api.fastapicloud.dev/docs)). Links are stored in Postgres when `DATABASE_URL` is set (see [Database](#database)). Without it, they are kept **in memory** and lost whenever the server restarts. Rate limiting and versioned routes (`/v1`) are planned but not built yet. See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
+Version `0.4.0`, live at https://shortlink-api.fastapicloud.dev (interactive docs at [`/docs`](https://shortlink-api.fastapicloud.dev/docs)). Links are stored in Postgres when `DATABASE_URL` is set (see [Database](#database)). Without it, they are kept **in memory** and lost whenever the server restarts. Rate limiting and versioned routes (`/v1`) are planned but not built yet. See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
 
 ## Quickstart
 
@@ -30,11 +30,13 @@ The API answers at `http://127.0.0.1:8000`, and interactive docs are at `http://
 |---|---|---|---|
 | `GET` | `/health` | Reports that the service is up | `200` |
 | `POST` | `/links` | Creates a short link from `{"url": "..."}` (`http` or `https`, at most 2048 characters) | `201` |
-| `GET` | `/links` | Lists links, paginated with `limit` (1–100, default 20) and `offset` | `200` |
-| `DELETE` | `/links/{code}` | Deletes a link | `204` |
+| `GET` | `/links` | **Admin.** Lists links, paginated with `limit` (1–100, default 20) and `offset` | `200` |
+| `DELETE` | `/links/{code}` | **Admin.** Deletes a link | `204` |
 | `GET` | `/{code}` | Redirects to the original URL | `302` |
 
 Invalid input returns `422`. An unknown code returns `404` with `{"detail": "Link not found"}`. In the unlikely case that no free code is found, `POST /links` returns `503`. Posting the same URL twice creates two separate links, each with its own code.
+
+Admin routes need an `X-API-Key` header that matches the server's `ADMIN_API_KEY` environment variable. A missing or wrong key returns `401`, and so does every request when `ADMIN_API_KEY` is not set. Generate a key with `uv run python -c "import secrets; print(secrets.token_urlsafe(32))"`.
 
 ### Example
 
