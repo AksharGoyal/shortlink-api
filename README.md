@@ -11,7 +11,7 @@ A small URL shortener API built with FastAPI. It is a learning project that grow
 
 ## Status
 
-Version `0.2.0`. Links are stored in Postgres when `DATABASE_URL` is set (see [Database](#database)). Without it, they are kept **in memory** and lost whenever the server restarts. Rate limiting and versioned routes (`/v1`) are planned but not built yet. See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
+Version `0.3.0`, live at https://shortlink-api.fastapicloud.dev (interactive docs at [`/docs`](https://shortlink-api.fastapicloud.dev/docs)). Links are stored in Postgres when `DATABASE_URL` is set (see [Database](#database)). Without it, they are kept **in memory** and lost whenever the server restarts. Rate limiting and versioned routes (`/v1`) are planned but not built yet. See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
 
 ## Quickstart
 
