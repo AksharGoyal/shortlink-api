@@ -10,10 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Local Postgres creates two roles on first start: `shortlink_migrator`, which owns the databases and tables, and `shortlink_app`, which gets only `SELECT`, `INSERT` and `DELETE` on `links`. It also creates the `shortlink_test` database.
+- `GET /` redirects to the interactive API docs at `/docs`.
 
 ### Changed
 
 - Migrations connect through `MIGRATION_DATABASE_URL` instead of `DATABASE_URL`, so they can run as the role that owns the tables while the app runs as a role that can only read, add and delete links.
+
+### Fixed
+
+- The first request after the database has been idle no longer fails with `500`: pooled connections are checked before use, and dead ones are replaced.
 
 ## [0.2.0] - 2026-12-10
 
