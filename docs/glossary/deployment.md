@@ -25,3 +25,9 @@ How the app goes from a laptop to a public URL: the hosting platform, secrets, a
 
 - **Migrate before you deploy** — run the database migrations first, then release the code that uses them. New code that reads a column that doesn't exist yet fails on every request; old code keeps working against a schema with an extra column. So each schema change must be safe for the code already running.
   **Seen in:** running `alembic upgrade head` on Neon as `shortlink_migrator` before the app's first deploy.
+
+- **Smoke test** — a few quick requests right after a deploy that prove the essentials work end to end in the real environment: the app answers (`/health`), it can write (`POST /links` returns `201`), and it can read back what it wrote (the code redirects with `302`). It doesn't replace the test suite; it catches what only production has, such as a wrong secret, a missing grant or a network rule.
+  **Seen in:** the `curl` checks run against the FastAPI Cloud URL after `fastapi deploy`.
+
+- **Release after a verified deploy** — tag a version only once that code is running in production and passed its smoke test. A release says "this version works"; tagging before the first successful deploy can promise something the platform then rejects, such as a build that fails on a tool version.
+  **Seen in:** holding `v0.3.0` until the first FastAPI Cloud deploy is up and its smoke test passes.

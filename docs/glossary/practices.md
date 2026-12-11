@@ -38,6 +38,9 @@ Habits and design principles for keeping changes small, clear, safe and reviewab
 - **Check what's staged before committing** — `git commit` takes *everything* staged, not just the files you added last. An earlier `git add .` or an editor's "commit all" button can sweep code into a "docs" commit. Run `git status` and `git diff --staged --stat` first; `git restore --staged <file>` takes a file back out.
   **Seen in:** a "docs: …" commit that also carried `main.py` and tests into PR #9.
 
+- **Check the diff, not the title** — a PR title and commit message only claim what changed; the file list shows what did. Before merging, look at the PR's *Files changed* tab or run `git show --stat`, and match every claim in the title to a file. A title that promises a fix whose file was never staged ships nothing and misleads whoever reads the history.
+  **Seen in:** a merged PR titled "check pooled connections" that never included `main.py`, found afterwards and fixed in its own PR.
+
 - **Don't reuse a branch after a squash merge** — a squash merge puts a *new* commit on `main` with the same changes. The old commits are still on your branch, so git sees both sides editing the same lines and the next PR from that branch conflicts. After merging, delete the branch and start the next work from fresh `main`. To rescue one, replay only the new commits: `git rebase --onto origin/main <last-merged-commit>`, then `git push --force-with-lease`.
   **Seen in:** PR #10 conflicting after PR #9 was squash-merged from the same branch.
 
