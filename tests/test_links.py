@@ -1,4 +1,7 @@
 import pytest
+from fastapi.testclient import TestClient
+
+from shortlink_api.main import app
 
 
 def test_create_link_returns_201_with_code(client):
@@ -158,3 +161,10 @@ def test_admin_routes_refuse_when_key_not_configured(client, monkeypatch):
     monkeypatch.delenv("ADMIN_API_KEY", raising=False)
     response = client.delete("/links/abc123", headers={"X-API-Key": "anything"})
     assert response.status_code == 401
+
+
+def test_app_refuses_to_start_without_database_url(monkeypatch):
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.delenv("STORAGE", raising=False)
+    with pytest.raises(RuntimeError, match="DATABASE_URL"), TestClient(app):
+        pass

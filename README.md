@@ -11,7 +11,7 @@ A small URL shortener API built with FastAPI. It is a learning project that grow
 
 ## Status
 
-Version `0.4.0`, live at https://shortlink-api.fastapicloud.dev (interactive docs at [`/docs`](https://shortlink-api.fastapicloud.dev/docs)). Links are stored in Postgres when `DATABASE_URL` is set (see [Database](#database)). Without it, they are kept **in memory** and lost whenever the server restarts. Rate limiting and versioned routes (`/v1`) are planned but not built yet. See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
+Version `0.4.0`, live at https://shortlink-api.fastapicloud.dev (interactive docs at [`/docs`](https://shortlink-api.fastapicloud.dev/docs)). Links are stored in Postgres when `DATABASE_URL` is set (see [Database](#database)). Without it, the app refuses to start, unless you set `STORAGE=memory` to keep links **in memory** for local development (they are lost whenever the server restarts). Rate limiting and versioned routes (`/v1`) are planned but not built yet. See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
 
 ## Quickstart
 
@@ -19,8 +19,10 @@ Requires [uv](https://docs.astral.sh/uv/) and Python 3.13 or newer.
 
 ```bash
 uv sync
-uv run fastapi dev src/shortlink_api/main.py
+STORAGE=memory uv run fastapi dev src/shortlink_api/main.py
 ```
+
+`STORAGE=memory` runs the app without a database, keeping links in memory. To use Postgres instead, see [Database](#database).
 
 The API answers at `http://127.0.0.1:8000`, and interactive docs are at `http://127.0.0.1:8000/docs`.
 
@@ -82,7 +84,7 @@ CI runs the same checks on every pull request, in two workflows (`Lint` and `Tes
 
 ## Database
 
-When `DATABASE_URL` is set, the app stores links in Postgres and they survive restarts. Without it, links live in memory and are lost when the server stops. Postgres runs in Docker:
+When `DATABASE_URL` is set, the app stores links in Postgres and they survive restarts. Without it, the app only starts with `STORAGE=memory`, which keeps links in memory until the server stops. Postgres runs in Docker:
 
 ```bash
 docker compose up -d                                          # start Postgres on localhost:5433

@@ -28,6 +28,11 @@ class LinkCreate(BaseModel):
 async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     url = os.environ.get("DATABASE_URL")
     if url is None:
+        if os.environ.get("STORAGE") != "memory":
+            raise RuntimeError(
+                "DATABASE_URL is not set. Set it, or set STORAGE=memory "
+                "for local development."
+            )
         app.state.pool = None
         yield
         return
