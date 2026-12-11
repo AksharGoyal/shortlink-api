@@ -30,7 +30,9 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         app.state.pool = None
         yield
         return
-    with ConnectionPool(url, min_size=1, max_size=5) as pool:
+    with ConnectionPool(
+        url, min_size=1, max_size=5, check=ConnectionPool.check_connection
+    ) as pool:
         app.state.pool = pool
         yield
 
