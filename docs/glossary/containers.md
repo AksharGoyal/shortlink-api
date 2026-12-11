@@ -14,6 +14,9 @@ Running services such as Postgres in Docker for local development.
 - **Port mapping** — `"127.0.0.1:5433:5432"` means "port 5433 on my machine, only on localhost, forwards to port 5432 inside the container". The left side is yours to choose; the right side is what the program listens on. Without the `127.0.0.1:` prefix Docker opens the port to the whole network.
   **Seen in:** `ports:` under the `db` service.
 
+- **DNS resolution chain** — a program asks the operating system for a name, the OS asks its configured resolver (a VPN such as Tailscale's MagicDNS, or the router), and that resolver usually forwards to the internet provider's DNS. A failure anywhere in the chain looks the same: `nodename nor servname provided` (macOS) or `Temporary failure in name resolution` (Linux, containers). `dig name @1.1.1.1` asks one server directly, so testing each server in turn finds the broken link; `scutil --dns` lists the Mac's resolvers. Containers use Docker's resolver, which forwards to the host's, so they inherit the same problem, and `docker run --dns 1.1.1.1` bypasses it for one container. Pointing the Mac at a public resolver (`networksetup -setdnsservers Wi-Fi 1.1.1.1 8.8.8.8`; `empty` undoes it) fixes it for everything.
+  **Seen in:** an internet provider's DNS refusing Neon's hostnames (`status: REFUSED`) while Cloudflare's `1.1.1.1` answered, which broke psql in Docker, then Alembic on the Mac.
+
 - **Volume** — storage that lives outside the container, so data survives restarts and `docker compose down`. Without one, every restart starts with an empty database. `docker compose down -v` deletes the volume too.
   **Seen in:** `pgdata:/var/lib/postgresql`.
 
