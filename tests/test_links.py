@@ -119,3 +119,9 @@ def test_create_link_rejects_url_over_2048_chars(client):
     url = "https://example.com/" + "a" * 2029  # 2049 characters
     response = client.post("/links", json={"url": url})
     assert response.status_code == 422
+
+
+def test_root_redirects_to_docs(client):
+    response = client.get("/", follow_redirects=False)
+    assert response.status_code == 307
+    assert response.headers["location"] == "/docs"
