@@ -43,7 +43,7 @@ How a request to an admin route is checked:
 - **Timing attack and `secrets.compare_digest`** — `a == b` on strings stops at the first character that differs, so a guess with the right first few characters takes slightly longer. By timing many requests, an attacker can find the secret one character at a time. `compare_digest` always takes the same time, however much matches.
 
   ```python
-  key == expected                                          # leaks timing: don't
+  key == expected  # leaks timing: don't
   secrets.compare_digest(key.encode(), expected.encode())  # constant time
   ```
 

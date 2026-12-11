@@ -21,10 +21,11 @@ How the endpoints are shaped: URLs, methods, validation, status codes and list r
 - **Route order and route shadowing** — FastAPI checks routes top to bottom and uses the first match. `/{code}` matches *any* single path segment, so a one-segment route declared below it can never be reached: it is *shadowed*. Specific routes first, catch-alls last.
 
   ```python
-  @app.get("/{code}")   # catch-all first: wrong
+  @app.get("/{code}")  # catch-all first: wrong
   def redirect(code: str): ...
 
-  @app.get("/links")    # never reached; GET /links is treated as code "links" → 404
+
+  @app.get("/links")  # never reached; GET /links is treated as code "links" → 404
   def list_links(): ...
   ```
 

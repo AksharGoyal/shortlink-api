@@ -101,7 +101,8 @@ How storage is swapped without touching the routes:
       def get(self, code: str) -> str | None: ...
       def add(self, code: str, url: str) -> bool: ...
 
-  class InMemoryLinkRepository:      # no inheritance, still a LinkRepository
+
+  class InMemoryLinkRepository:  # no inheritance, still a LinkRepository
       def get(self, code: str) -> str | None: ...
       def add(self, code: str, url: str) -> bool: ...
   ```
@@ -117,11 +118,11 @@ How storage is swapped without touching the routes:
 - **Type narrowing** — a type checker follows your `if`s. Below an early `return`, it knows the `None` case is gone:
 
   ```python
-  url = os.environ.get("DATABASE_URL")   # str | None
+  url = os.environ.get("DATABASE_URL")  # str | None
   if url is None:
       ...
       return
-  ConnectionPool(url, ...)               # str here, so this type-checks
+  ConnectionPool(url, ...)  # str here, so this type-checks
   ```
 
   When a branch can fall through with `None` still possible, the checker reports it, often catching a real logic bug rather than a typing nit.

@@ -104,11 +104,11 @@ What pytest does around every test that asks for `client`:
   ```python
   @pytest.fixture
   def client(monkeypatch):
-      monkeypatch.setenv("STORAGE", "memory")            # setup
+      monkeypatch.setenv("STORAGE", "memory")  # setup
       app.dependency_overrides[get_repo] = lambda: repo
       with TestClient(app) as test_client:
-          yield test_client                              # the test runs here
-      app.dependency_overrides.clear()                   # teardown
+          yield test_client  # the test runs here
+      app.dependency_overrides.clear()  # teardown
   ```
 
   **Seen in:** `client` in `tests/conftest.py`.
@@ -132,8 +132,10 @@ What pytest does around every test that asks for `client`:
 
   ```python
   repo = InMemoryLinkRepository()
-  app.dependency_overrides[get_repo] = lambda: repo        # right: one store per test
-  app.dependency_overrides[get_repo] = InMemoryLinkRepository  # wrong: a new, empty store per request
+  app.dependency_overrides[get_repo] = lambda: repo  # right: one store per test
+  app.dependency_overrides[get_repo] = (
+      InMemoryLinkRepository  # wrong: a new, empty store per request
+  )
   ```
 
   With the wrong version, a link created by `POST` is gone for the next `GET`.
@@ -149,7 +151,9 @@ What pytest does around every test that asks for `client`:
 
   ```python
   def test_admin_routes_refuse_when_key_not_configured(client, monkeypatch):
-      monkeypatch.delenv("ADMIN_API_KEY", raising=False)   # raising=False: fine if already unset
+      monkeypatch.delenv(
+          "ADMIN_API_KEY", raising=False
+      )  # raising=False: fine if already unset
       response = client.delete("/links/abc123", headers={"X-API-Key": "anything"})
       assert response.status_code == 401
   ```
@@ -159,11 +163,12 @@ What pytest does around every test that asks for `client`:
 - **Fixture as a parameter vs `usefixtures`** — both run the fixture before the test. A parameter also hands its return value to the test; `usefixtures` only runs it, for its side effect. Use a parameter when the test reads the value, `usefixtures` when it only needs the setup: the difference then tells the reader something.
 
   ```python
-  def test_delete_link_returns_204(client, make_link, admin_headers):   # needs the value
+  def test_delete_link_returns_204(client, make_link, admin_headers):  # needs the value
       code = make_link()["code"]
       assert client.delete(f"/links/{code}", headers=admin_headers).status_code == 204
 
-  @pytest.mark.usefixtures("admin_headers")   # needs only the server's key configured
+
+  @pytest.mark.usefixtures("admin_headers")  # needs only the server's key configured
   def test_list_without_key(client):
       assert client.get("/links").status_code == 401
   ```

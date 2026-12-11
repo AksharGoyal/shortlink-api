@@ -79,6 +79,9 @@ The checks every change goes through, how the workflows run them, and the rules 
 - **Why a fixing hook still fails the commit** — when a pre-commit hook changes a file (ruff reformatting it), pre-commit stops the commit on purpose: the fixed version is not what you staged, so you look at it, `git add` it and commit again. Auto-staging the fix is possible with a custom hook but risky, because it can also stage unrelated unstaged edits in the same file. Format on save in the editor avoids the failed commit in the first place.
   **Seen in:** `ruff format` reporting "files were modified by this hook".
 
+- **Formatters check code inside docs too** — ruff also formats Python code blocks inside Markdown files, so a docs-only change can fail the format check. A pre-commit hook limited to `types: [python]` never looks at `.md` files and lets it through; CI's `ruff format --check` runs on everything and catches it. Give the hook the same reach as CI (`types_or: [python, markdown]`) so the failure shows up on your machine first.
+  **Seen in:** glossary code examples with hand-aligned comments failing `Lint / lint` on a Markdown-only PR.
+
 ## Repository rules
 
 - **Branch ruleset** — GitHub rules that guard a branch. Ours on `main` blocks deletion and force pushes, requires a pull request, and requires the `lint` and `test` checks to pass. Two choices worth knowing:
