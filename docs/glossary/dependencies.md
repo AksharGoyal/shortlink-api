@@ -2,6 +2,8 @@
 
 Version numbers, lockfiles, dependency updates and releases.
 
+## Version numbers
+
 - **Semantic versioning (SemVer)** — a version number `MAJOR.MINOR.PATCH` that tells you how risky an upgrade is:
   - `PATCH` (`1.0.0 → 1.0.1`): a bug fix. Safe.
   - `MINOR` (`1.0.1 → 1.1.0`): a new feature that doesn't break anything. Safe.
@@ -13,17 +15,26 @@ Version numbers, lockfiles, dependency updates and releases.
 - **Breaking change** — an update that makes code that worked yesterday fail today. Renaming a JSON field breaks clients that read the old name. Adding a new optional field usually doesn't, because old clients simply ignore it.
   **Seen in:** `CHANGELOG.md`.
 
+## Dependencies and lockfiles
+
 - **Constraint vs lockfile** — two files, two jobs. `pyproject.toml` holds *constraints*: "any `fastapi` version from 0.165.0 upward is fine." `uv.lock` holds the *exact* versions that were installed, like a receipt. Everyone who installs from the receipt gets the same result. Commit both.
   **Seen in:** `pyproject.toml` and `uv.lock`; `uv sync --locked` in CI.
 
-- **Keeping `uv.lock` in sync** — the lockfile must match `pyproject.toml`, or installs fail or drift. Three flags, three jobs: `uv lock --check` only checks and exits with an error if the lockfile is stale (it writes nothing); `uv sync --locked` installs, but refuses if the lockfile would change (what CI uses); `uv sync --frozen` installs exactly what the lockfile says without checking it against `pyproject.toml` at all (fast, but it hides staleness). Run `uv lock` after editing dependencies, and commit `pyproject.toml` and `uv.lock` together.
-  **Seen in:** `uv sync --locked` in both workflows, and a `uv lock --check` pre-commit hook.
+- **Keeping `uv.lock` in sync** — the lockfile must match `pyproject.toml`, or installs fail or drift.
 
-- **Pinning the tool version (`required-version`)** — `[tool.uv] required-version = "==0.13.13"` in `pyproject.toml` makes any other uv version refuse to run in the project, with a clear error, instead of quietly writing a different lockfile. `setup-uv` in CI reads the same line when its `version` input is left out, so the version lives in one place. Pin tools exactly (`==`): `>=` lets each machine pick the newest release, which brings back the drift. Bump on purpose.
-  **Seen in:** `pyproject.toml`; the `setup-uv` step in the workflows, with no `version`.
+  | Command | Does | Use it |
+  |---|---|---|
+  | `uv lock` | updates the lockfile to match `pyproject.toml` | after editing dependencies |
+  | `uv lock --check` | only checks; errors if stale, writes nothing | pre-commit hook |
+  | `uv sync --locked` | installs, but refuses if the lockfile would change | CI |
+  | `uv sync --frozen` | installs without checking against `pyproject.toml` | rarely: it hides staleness |
 
-- **Exact pins meet machines you don't control** — an exact tool pin (`required-version = "==0.13.13"`) works only where you choose the tool's version: your laptop and CI. A hosting platform's builder brings its own version and fails with `Required uv version ==0.13.13 does not match the running version 0.13.10`. Use a narrow range instead (`>=0.13.10,<0.14`): every machine stays on the same minor version, and the platform is accepted. The lockfile still pins every package exactly, so builds stay reproducible.
-  **Seen in:** the first FastAPI Cloud build failing on the uv pin, fixed by relaxing it to a range.
+  Commit `pyproject.toml` and `uv.lock` together.
+  **Seen in:** `uv sync --locked` in both workflows, and the `uv-lock-check` pre-commit hook.
+
+- **Pinning the tool version (`required-version`)** — `[tool.uv] required-version` in `pyproject.toml` makes any uv outside the allowed versions refuse to run in the project, with a clear error, instead of quietly writing a different lockfile. `setup-uv` in CI reads the same line when its `version` input is left out, so the rule lives in one place.
+  An exact pin (`==0.13.13`) works only where you choose the tool's version: your laptop and CI. A hosting platform's builder brings its own uv and failed with `Required uv version ==0.13.13 does not match the running version 0.13.10`. A narrow range (`>=0.13.10,<0.14`) keeps every machine on the same minor version and accepts the platform's. The lockfile still pins every package exactly, so builds stay reproducible.
+  **Seen in:** `required-version = ">=0.13.10,<0.14"` in `pyproject.toml`, relaxed from `==0.13.13` after the first FastAPI Cloud build.
 
 - **Lockfile revision** — `revision = N` at the top of `uv.lock` is the *format* version of the file, not a count of edits. A newer uv can read older revisions and leaves a lockfile that is already up to date alone; it writes its own revision only when it has to rewrite the file. An *older* uv rewriting the file downgrades the revision, so the lockfile flips back and forth between machines. The same tool version everywhere stops that.
   **Seen in:** `revision = 5` from Dependabot vs `revision = 3` from uv 0.9.22.
@@ -34,24 +45,37 @@ Version numbers, lockfiles, dependency updates and releases.
 - **Dependency group** — a list of tools that are for *developing* the project, not for *running* it, such as `pytest` and `ruff`. They are installed on your machine and in CI, but they are left out of what users install.
   **Seen in:** the `dev` group under `[dependency-groups]` in `pyproject.toml`.
 
+## Python packages
+
 - **`__init__.py`** — marks a folder as a regular Python package, so `from shortlink_api.main import app` works. It runs on first import, so keep it light. It can re-export names (`from shortlink_api.main import app`, with `__all__ = ["app"]`) to give users a short import path that hides the file layout. Ours is empty, which is fine. `tests/` has none on purpose, so tests aren't importable as part of the package.
   **Seen in:** `src/shortlink_api/__init__.py`.
-
-- **Dependency injection** — a function or test declares what it needs and something else provides it, instead of building it inside. pytest fixtures work this way: name `client` as a parameter and pytest passes one in. It makes swapping a real thing for a fake easy.
-  **Seen in:** fixtures in `tests/conftest.py`; FastAPI's `Depends`.
 
 - **Check a dependency's health before adopting it** — look at the latest release date, open issues and how many people use it before you depend on it. A tool with no release in two years may break on the next Python version or never fix a security bug, and replacing it later costs far more than choosing well now.
   **Seen in:** choosing Alembic (released Oct 2026) over yoyo-migrations (last released Aug 2024).
 
 - **Dependabot version updates** — a bot that opens PRs when your dependencies release new versions. `.github/dependabot.yml` says what to watch:
-  - `version: 2` is the config file's format version, not your project's.
-  - `package-ecosystem` names the kind of dependency (`github-actions`, `uv`). For `github-actions`, `directory: "/"` means "look in `.github/workflows/`".
-  - `schedule: weekly` trades freshness for fewer PRs. Security fixes ignore the schedule.
-  - `cooldown: default-days: 7` waits a week after a release, so a broken or malicious release is usually pulled before you ever see it.
-  - `groups` bundles minor and patch updates into one PR. Majors stay separate, because a major may break you and should be one change with one CI result.
-  - `commit-message: prefix` keeps the PR titles in conventional-commit style (`chore(deps): …`).
+
+  ```yaml
+  version: 2                          # the config format's version, not yours
+  updates:
+    - package-ecosystem: "uv"         # also "github-actions" (reads .github/workflows/)
+      directory: "/"
+      schedule:
+        interval: "weekly"            # fewer PRs; security fixes ignore the schedule
+      cooldown:
+        default-days: 7               # skip releases younger than a week
+      groups:
+        python-deps:
+          patterns: ["*"]
+          update-types: ["minor", "patch"]   # one PR for these; majors stay separate
+      commit-message:
+        prefix: "chore(deps)"         # conventional-commit PR titles
+  ```
+
   Watch out: Dependabot reads version numbers literally, so a `0.16 → 0.17` bump of a `0.x` tool such as ruff counts as *minor* and lands in the group, even though `0.x` means anything may change.
-  **Seen in:** `.github/dependabot.yml`; the required `lint` and `test` checks are what makes these PRs safe to merge.
+  **Seen in:** `.github/dependabot.yml`; the required `lint` and `test` checks are what make these PRs safe to merge.
+
+## Releases
 
 - **Changelog (Keep a Changelog)** — a file written for *users* of the project, not a copy of the git log. Each version gets a dated section with groups such as *Added*, *Changed*, *Fixed* and *Removed*; an *Unreleased* section collects changes waiting for the next release. Listing *Known limitations* is honest about what a version doesn't do.
   **Seen in:** `CHANGELOG.md`.
@@ -77,8 +101,14 @@ Version numbers, lockfiles, dependency updates and releases.
 - **Release PR** — a small PR whose only job is to prepare a release: bump the version and turn the changelog's `Unreleased` heading into the new version and date. Merging it, then tagging that commit, keeps "what changed" and "when it shipped" in separate, reviewable steps. Release automation tools open this PR for you.
   **Seen in:** `chore: release 0.1.1`.
 
-- **Git tag (annotated vs lightweight)** — a permanent name for one commit, such as `v0.1.0`. An *annotated* tag (`git tag -a`, or `-s` to sign it) stores who tagged it, when and a message, and is the kind to use for releases; a *lightweight* tag is only a name. Tags are pushed separately (`git push origin v0.1.0`). Never move a released tag: fix forward with `v0.1.1`.
-  **Seen in:** the `v0.1.0` release; the tag must match `version` in `pyproject.toml`.
+- **Git tag (annotated vs lightweight)** — a permanent name for one commit, such as `v0.4.0`. An *annotated* tag stores who tagged it, when and a message, and is the kind to use for releases; a *lightweight* tag is only a name. Tags are pushed separately. Never move a released tag: fix forward with the next version.
+
+  ```bash
+  git tag -s v0.4.0 -m "v0.4.0"   # annotated and signed (-a: annotated, unsigned)
+  git push origin v0.4.0          # tags don't travel with a normal push
+  ```
+
+  **Seen in:** every release; the tag must match `version` in `pyproject.toml`.
 
 - **GitHub Release** — a page attached to a tag, with release notes and optional downloads. It is created after the tag is pushed (`gh release create v0.1.0 --notes-file ...`). The tag pins the code; the release explains it.
   **Seen in:** the repository's Releases page.
