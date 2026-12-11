@@ -2,10 +2,21 @@
 
 Running services such as Postgres in Docker for local development.
 
+## Running containers
+
 - **Container and image** — an *image* is a packaged, read-only filesystem plus a start command (`postgres:18`); a *container* is a running instance of it, isolated from your machine. Pin the image to a major version so it doesn't jump to a new major by itself.
   **Seen in:** `image: postgres:18` in `compose.yaml`.
 
-- **Docker Compose** — describes one or more containers in a `compose.yaml` file and starts them together: `docker compose up -d` starts them in the background, `ps` shows status, `logs -f db` follows a service's log, `exec db <cmd>` runs a command inside it, `down` stops them.
+- **Docker Compose** — describes one or more containers in a `compose.yaml` file and starts them together.
+
+  | Command | Does |
+  |---|---|
+  | `docker compose up -d` | start in the background |
+  | `docker compose ps` | show status (and health) |
+  | `docker compose logs -f db` | follow one service's log |
+  | `docker compose exec db <cmd>` | run a command inside it |
+  | `docker compose down` | stop (`-v` also deletes the data volume) |
+
   **Seen in:** `compose.yaml` at the repository root.
 
 - **YAML indentation is structure** — in YAML, how far a line is indented decides what it belongs to. Two extra spaces turned `ports:` into an environment variable, and Compose failed with `services.db.environment.ports must be a boolean, null, number or string`. Quote values that contain colons, such as port mappings.
@@ -14,8 +25,25 @@ Running services such as Postgres in Docker for local development.
 - **Port mapping** — `"127.0.0.1:5433:5432"` means "port 5433 on my machine, only on localhost, forwards to port 5432 inside the container". The left side is yours to choose; the right side is what the program listens on. Without the `127.0.0.1:` prefix Docker opens the port to the whole network.
   **Seen in:** `ports:` under the `db` service.
 
-- **DNS resolution chain** — a program asks the operating system for a name, the OS asks its configured resolver (a VPN such as Tailscale's MagicDNS, or the router), and that resolver usually forwards to the internet provider's DNS. A failure anywhere in the chain looks the same: `nodename nor servname provided` (macOS) or `Temporary failure in name resolution` (Linux, containers). `dig name @1.1.1.1` asks one server directly, so testing each server in turn finds the broken link; `scutil --dns` lists the Mac's resolvers. Containers use Docker's resolver, which forwards to the host's, so they inherit the same problem, and `docker run --dns 1.1.1.1` bypasses it for one container. Pointing the Mac at a public resolver (`networksetup -setdnsservers Wi-Fi 1.1.1.1 8.8.8.8`; `empty` undoes it) fixes it for everything.
+- **DNS resolution chain** — a name is looked up through a chain of resolvers, and a failure anywhere looks the same: `nodename nor servname provided` (macOS) or `Temporary failure in name resolution` (Linux, containers).
+
+  ```text
+  program ──► OS ──► configured resolver (VPN such as Tailscale, or the router) ──► internet provider's DNS
+  container ──► Docker's resolver ──► the host's chain above
+  ```
+
+  Find the broken link by asking servers directly, then bypass it:
+
+  ```bash
+  dig neon.tech @1.1.1.1                                   # ask one server directly
+  scutil --dns                                             # list the Mac's resolvers
+  docker run --dns 1.1.1.1 ...                             # bypass for one container
+  networksetup -setdnsservers Wi-Fi 1.1.1.1 8.8.8.8        # bypass for the whole Mac ("empty" undoes it)
+  ```
+
   **Seen in:** an internet provider's DNS refusing Neon's hostnames (`status: REFUSED`) while Cloudflare's `1.1.1.1` answered, which broke psql in Docker, then Alembic on the Mac.
+
+## Data and files
 
 - **Volume** — storage that lives outside the container, so data survives restarts and `docker compose down`. Without one, every restart starts with an empty database. `docker compose down -v` deletes the volume too.
   **Seen in:** `pgdata:/var/lib/postgresql`.
@@ -25,6 +53,8 @@ Running services such as Postgres in Docker for local development.
 
 - **Init scripts (`/docker-entrypoint-initdb.d`)** — `.sql` and `.sh` files the Postgres image runs, in name order and as the superuser, the first time it starts. They run only when the data volume is empty, so on an existing volume they are silently skipped; `docker compose down -v` deletes the volume so they run again (and deletes the data).
   **Seen in:** `db/init/01-roles.sql` creating the roles and `shortlink_test`.
+
+## Readiness and tools
 
 - **Healthcheck** — a command Docker runs repeatedly to decide whether a container is *ready*, not just started. Status goes `health: starting` → `healthy`, or `unhealthy` if the check keeps failing. For Postgres the check is `pg_isready`.
   **Seen in:** `docker compose ps` showing `(healthy)`.

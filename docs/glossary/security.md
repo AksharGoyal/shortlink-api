@@ -2,6 +2,8 @@
 
 Attacks a link shortener invites, and the GitHub features that guard the repo.
 
+## Attacks a link shortener invites
+
 - **Open redirect** — a site that sends visitors wherever a user asks. A link shortener is exactly that by design, so scammers like to hide bad links behind a trusted-looking domain. We limit the damage by accepting only `http` and `https` links, capping the length, and offering a way to report links.
   **Seen in:** the scheme check on submitted URLs.
 
@@ -14,6 +16,21 @@ Attacks a link shortener invites, and the GitHub features that guard the repo.
 - **`secrets` vs `random`** — Python's `random` is fine for games but predictable: someone who sees enough output can guess what comes next. `secrets` uses a cryptographically secure generator, so codes cannot be predicted. Use it for anything that must be unguessable.
   **Seen in:** short-code generation for `POST /links`.
 
+## Protecting admin routes
+
+How a request to an admin route is checked:
+
+```text
+ DELETE /links/{code}   with header  X-API-Key: <key>
+        │
+        ▼
+ require_admin
+  ├─ ADMIN_API_KEY not set on the server ........ 401   (fail closed)
+  ├─ no X-API-Key header sent ................... 401
+  ├─ compare_digest(sent, expected) is False .... 401   (constant time)
+  └─ match ...................................... route runs
+```
+
 - **Authentication vs authorization (`401` vs `403`)** — *authentication* asks "who are you?"; *authorization* asks "are you allowed to do this?". `401 Unauthorized` (badly named) means "I don't know who you are": the credential is missing or wrong. `403 Forbidden` means "I know who you are, and you may not". With a single admin key there is no "known but not allowed", so every failure is `401`.
   **Seen in:** `DELETE /links/{code}` answering `401` without a valid `X-API-Key`.
 
@@ -23,11 +40,25 @@ Attacks a link shortener invites, and the GitHub features that guard the repo.
 - **Fail closed** — when a security check can't run (no key configured, the auth service is down), deny instead of allow. Failing *open* turns a missing setting into a public hole nobody notices; failing *closed* turns it into a `401` that someone reports straight away. It is "choose the option that's safe to get wrong" applied to security.
   **Seen in:** the admin routes refusing every request when `ADMIN_API_KEY` is unset.
 
-- **Timing attack and `secrets.compare_digest`** — `a == b` on strings stops at the first character that differs, so a wrong guess that shares more leading characters takes slightly longer. By timing many requests, an attacker can find the secret one character at a time. `secrets.compare_digest(a, b)` always takes the same time however much matches, so the timing gives nothing away. On `str` it accepts only ASCII and raises `TypeError` otherwise, so compare `.encode()`d bytes: a header with an accented character must give `401`, not `500`.
-  **Seen in:** comparing the `X-API-Key` header with `ADMIN_API_KEY`.
+- **Timing attack and `secrets.compare_digest`** — `a == b` on strings stops at the first character that differs, so a guess with the right first few characters takes slightly longer. By timing many requests, an attacker can find the secret one character at a time. `compare_digest` always takes the same time, however much matches.
 
-- **Key rotation** — replacing a secret with a new one: generate it, store it where the server reads it, restart or redeploy, and the old one stops working. A lost key is not recovered, it is rotated, because good secret stores never show a saved value again. Rotate at once if a key may have leaked; losing a key only locks you out, while leaking one lets someone else in. Scheduled rotation only pays off when a secrets manager both updates the server and hands the new key to everyone who uses it; otherwise each automatic rotation just locks the humans out. The long-term alternative is short-lived credentials (tokens that expire in minutes or hours), which make rotation unnecessary.
+  ```python
+  key == expected  # leaks timing: don't
+  secrets.compare_digest(key.encode(), expected.encode())  # constant time
+  ```
+
+  Compare bytes (`.encode()`): on `str`, `compare_digest` accepts only ASCII and raises `TypeError` otherwise, so a header with an accented character would give `500` instead of `401`.
+  **Seen in:** `require_admin` in `main.py`.
+
+- **Key rotation** — replacing a secret with a new one. A lost key is not recovered, it is rotated, because good secret stores never show a saved value again.
+  1. Generate a new key: `uv run python -c "import secrets; print(secrets.token_urlsafe(32))"`.
+  2. Store it where the server reads it (the platform's secrets) and in your password manager.
+  3. Restart or redeploy; the old key stops working.
+
+  Rotate at once if a key may have leaked: losing a key only locks you out, leaking one lets someone else in. Scheduled rotation only pays off when a secrets manager both updates the server and hands the new key to everyone who uses it; otherwise each automatic rotation just locks the humans out. The long-term alternative is short-lived credentials (tokens that expire in minutes or hours).
   **Seen in:** replacing `ADMIN_API_KEY` in FastAPI Cloud and redeploying.
+
+## Guarding the repository
 
 - **Repository security features** — free switches for public repos under Settings → Advanced Security:
   - *Dependabot alerts*: tell you when a dependency has a known vulnerability (a CVE).
@@ -36,5 +67,13 @@ Attacks a link shortener invites, and the GitHub features that guard the repo.
   - *CodeQL default setup*: reads the code for security bugs on every PR, with no workflow file to maintain.
   **Seen in:** the `Analyze (python)` and `Analyze (actions)` checks on pull requests.
 
-- **Verifying a signature** — a signature proves which *key* signed a commit or tag; something else has to map that key to a person. Locally, `git verify-commit <sha>`, `git verify-tag <tag>` or `git log --show-signature` check it; with SSH signing, Git names the signer from `gpg.ssh.allowedSignersFile` (`email key` per line), and an unknown key gives `No principal matched`. On GitHub, **Verified** means the key matches one uploaded to a GitHub account. Squash-merge commits are signed by GitHub's own key, because GitHub created them.
-  **Seen in:** the Verified badge on `v0.1.1`; `~/.ssh/allowed_signers`.
+- **Verifying a signature** — a signature proves which *key* signed a commit or tag; something else has to map that key to a person.
+
+  ```bash
+  git tag -v v0.4.0            # check a signed tag
+  git verify-commit <sha>      # check a signed commit
+  git log --show-signature     # show signatures in the log
+  ```
+
+  With SSH signing, Git names the signer from `gpg.ssh.allowedSignersFile` (`email key` per line); an unknown key gives `No principal matched`. On GitHub, **Verified** means the key matches one uploaded to a GitHub account. Squash-merge commits are signed by GitHub's own key, because GitHub created them.
+  **Seen in:** the Verified badge on release tags; `~/.ssh/allowed_signers`.

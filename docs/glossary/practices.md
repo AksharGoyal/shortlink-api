@@ -2,7 +2,9 @@
 
 Habits and design principles for keeping changes small, clear, safe and reviewable.
 
-- **YAGNI ("you aren't gonna need it")** — don't build or install something just in case. Add it when you actually need it. Every extra piece is something to maintain and keep safe.
+## Simplicity and safe defaults
+
+- **YAGNI ("you aren't gonna need it")** — don't build or install something just in case. Add it when you need it. Every extra piece is something to maintain and keep safe.
   **Seen in:** dependencies added only when a feature needs them.
 
 - **Single source of truth** — each fact lives in one place that everything else reads. Two copies drift apart. CI installs from the same `uv.lock` you use, and the pre-commit hook runs `uv run ruff`, so the ruff version has exactly one owner.
@@ -15,7 +17,7 @@ Habits and design principles for keeping changes small, clear, safe and reviewab
   **Seen in:** `Query(20, ge=1, le=100)` on `GET /links`.
 
 - **A silent fallback is a hidden failure** — code that quietly switches to a weaker mode when something is missing ("no `DATABASE_URL`, so keep links in memory") keeps working while doing the wrong thing. Locally that is a convenience; in production it means data lost on every restart and no error to warn you. Let required settings fail at startup in production, and keep fallbacks for development only.
-  **Seen in:** the app using in-memory storage whenever `DATABASE_URL` is unset, which is why the deploy sets that secret before the first deploy.
+  **Seen in:** early versions of the app using in-memory storage whenever `DATABASE_URL` was unset; it now refuses to start instead (see the next entry).
 
 - **Opt in to the risky mode, not out of it** — make the safe behaviour the default and require an explicit setting for the shortcut. "Use memory unless `APP_ENV=production`" fails silently when someone forgets the flag; "require a database unless `STORAGE=memory`" fails loudly at startup instead. The same idea as fail closed, and as tests that set their own fake key: whatever is fake or unsafe is switched on on purpose, where you can see it.
   **Seen in:** the app refusing to start without `DATABASE_URL` unless `STORAGE=memory` is set for local development and tests.
@@ -29,6 +31,8 @@ Habits and design principles for keeping changes small, clear, safe and reviewab
 - **Don't fetch what you already have** — after storing a value, return the value you stored instead of reading it back. On a database the read-back is an extra query, and its type (`str | None`) is looser than what you know (`str`).
   **Seen in:** `create_link` returning `url` instead of `repo.get(code)`.
 
+## Pull requests and git
+
 - **One concern per pull request** — CI, pre-commit and a feature each get their own branch and PR. That is easier to review, gives one clear changelog line, and lets each be reverted alone.
   **Seen in:** the `ci/`, `chore/` and `feat/` branches.
 
@@ -38,7 +42,15 @@ Habits and design principles for keeping changes small, clear, safe and reviewab
 - **Automation needs a gate it can't skip** — a bot that opens PRs is only safe when a required check stands between it and `main`. Set up the gate before the bot.
   **Seen in:** the `protect-main` ruleset requiring `lint` and `test`, set up before Dependabot.
 
-- **Check what's staged before committing** — `git commit` takes *everything* staged, not just the files you added last. An earlier `git add .` or an editor's "commit all" button can sweep code into a "docs" commit. Run `git status` and `git diff --staged --stat` first; `git restore --staged <file>` takes a file back out.
+- **Check what's staged before committing** — `git commit` takes *everything* staged, not just the files you added last. An earlier `git add .` or an editor's "commit all" button can sweep code into a "docs" commit.
+
+  ```bash
+  git status                         # what changed, what's staged
+  git diff --staged --stat           # files the commit will contain
+  git restore --staged <file>        # take a file back out
+  git show --stat                    # after committing: what the commit really holds
+  ```
+
   **Seen in:** a "docs: …" commit that also carried `main.py` and tests into PR #9.
 
 - **Check the diff, not the title** — a PR title and commit message only claim what changed; the file list shows what did. Before merging, look at the PR's *Files changed* tab or run `git show --stat`, and match every claim in the title to a file. A title that promises a fix whose file was never staged ships nothing and misleads whoever reads the history.
@@ -57,7 +69,9 @@ Habits and design principles for keeping changes small, clear, safe and reviewab
   `--body-file -` means "read the body from standard input", and quoting `'EOF'` stops the shell from expanding backticks or `$` inside it.
   **Seen in:** the `gh pr create` commands used for this repo's PRs.
 
-- **Write the README for the reader** — someone who has never seen the code decides in seconds whether they can use it. Say honestly what exists (not what's planned), give copy-pasteable commands that you have actually run, show a real example request and response, and mention the setup step people forget (`pre-commit install`).
+## Docs and releases
+
+- **Write the README for the reader** — someone who has never seen the code decides in seconds whether they can use it. Say honestly what exists (not what's planned), give copy-pasteable commands that you have run yourself, show a real example request and response, and mention the setup step people forget (`pre-commit install`).
   **Seen in:** `README.md`.
 
 - **README badges** — the small images at the top of a README. Each is a live image that reports one fact, and the useful ones answer a visitor's first questions: does it build (CI status), what does it need (Python version), can I use it (license), what tools does it use. A badge should be true and informative; star counts and a "release" badge before the first release add noise, not information. Keep it to a few: a *badge wall* on a young project signals more maturity than exists.
@@ -67,11 +81,33 @@ Habits and design principles for keeping changes small, clear, safe and reviewab
 - **Release when the contract is deliberate** — a release freezes behaviour that people will build on, decided or not. Before tagging, check: the planned features are built, CI is green, the README describes what exists, a changelog lists the changes, and any behaviour you got by accident (like what happens when the same URL is posted twice) is either decided and pinned by a test, or listed as a known limitation.
   **Seen in:** the checklist before tagging `v0.1.0`.
 
+## Interfaces and types
+
+How storage is swapped without touching the routes:
+
+```text
+ routes in main.py ──► LinkRepository (a Protocol: add, get, delete, list)
+                            ├── InMemoryLinkRepository   tests, and STORAGE=memory locally
+                            └── PostgresLinkRepository   production, and tests against Postgres
+```
+
 - **Interface** — a list of operations something promises to support (names, inputs, outputs), with no code inside. Callers depend on the list, not on how it is done, so any class that offers the same operations can be swapped in. Like a table schema: queries depend on the columns, not on whether the table lives in Postgres or Parquet.
   **Seen in:** `LinkRepository`, which says what link storage can do without saying how.
 
-- **`Protocol` (structural typing)** — `typing.Protocol` writes an interface in Python. A class matches it just by having methods with the right names and types; it does not need to inherit from it. This is "duck typing" that the type checker can verify: if it has `get` and `add`, it is a repository.
-  **Seen in:** `class LinkRepository(Protocol)`.
+- **`Protocol` (structural typing)** — `typing.Protocol` writes an interface in Python. A class matches it just by having methods with the right names and types; it does not need to inherit from it. This is "duck typing" that the type checker can verify.
+
+  ```python
+  class LinkRepository(Protocol):
+      def get(self, code: str) -> str | None: ...
+      def add(self, code: str, url: str) -> bool: ...
+
+
+  class InMemoryLinkRepository:  # no inheritance, still a LinkRepository
+      def get(self, code: str) -> str | None: ...
+      def add(self, code: str, url: str) -> bool: ...
+  ```
+
+  **Seen in:** `repository.py`.
 
 - **Nominal vs structural typing** — *nominal*: a class fits a type because it says so (`class InMemoryLinkRepository(LinkRepository)`). *Structural*: it fits because it has the right methods, whatever its family tree. `Protocol` is structural, like a schema check that passes any table with the right columns. Inheriting from a `Protocol` is allowed and states the intent, but a missing method then silently falls back to the empty `...` body.
   **Seen in:** `InMemoryLinkRepository`, which does not inherit from `LinkRepository` but still fits it.
@@ -79,7 +115,17 @@ Habits and design principles for keeping changes small, clear, safe and reviewab
 - **Type checker** — a tool (mypy, pyright, ty) that reads type hints and reports mismatches before the code runs. Python itself ignores hints at run time, so without a checker a `Protocol` or `-> str` is documentation that nothing enforces: a missing method only shows up as a crash on the request that needs it. Run one in pre-commit and CI like the linter.
   **Seen in:** `get_repo() -> LinkRepository`, the line a checker would flag if the repository lost a method; `uv run ty check` in `lint.yml` and `.pre-commit-config.yaml`.
 
-- **Type narrowing** — a type checker follows your `if`s. After `if url is None: ... return`, it knows `url` is a `str` below that point, so passing it where a `str` is required is fine. When a branch can fall through with `None` still possible, the checker reports it, often catching a real logic bug rather than a typing nit.
+- **Type narrowing** — a type checker follows your `if`s. Below an early `return`, it knows the `None` case is gone:
+
+  ```python
+  url = os.environ.get("DATABASE_URL")  # str | None
+  if url is None:
+      ...
+      return
+  ConnectionPool(url, ...)  # str here, so this type-checks
+  ```
+
+  When a branch can fall through with `None` still possible, the checker reports it, often catching a real logic bug rather than a typing nit.
   **Seen in:** ty flagging `ConnectionPool(url, ...)` with `url: str | None` because the `STORAGE=memory` case fell through to the pool code.
 
 - **Dependency inversion** — high-level code (the routes, the business rules) should depend on an interface, and the low-level detail (a dict, Postgres) should implement it. Swapping the detail then needs no change to the high-level code. It is the "D" in SOLID.
@@ -88,26 +134,49 @@ Habits and design principles for keeping changes small, clear, safe and reviewab
 - **Repository pattern** — hide storage behind an interface such as `add`, `get`, `delete` and `list`, so route code doesn't know whether links live in a dictionary or a database. Tests get a fresh, fast store, and moving to a real database means writing one new class. The cost is an extra layer, which tiny apps may not need.
   **Seen in:** `LinkRepository`, `InMemoryLinkRepository` and `PostgresLinkRepository` in `repository.py`.
 
-- **`Depends` and `dependency_overrides`** — FastAPI's dependency injection. A route parameter declared with `Depends(get_repo)` is filled by calling `get_repo()` on every request, so the route never builds the thing itself. In tests, `app.dependency_overrides[get_repo] = lambda: fake` swaps in another provider for the whole app; clear it afterwards.
+- **Dependency injection, `Depends` and `dependency_overrides`** — dependency injection means a function declares what it needs and something else provides it, instead of building it inside. pytest fixtures work this way, and so does FastAPI: a route parameter declared with `Depends(get_repo)` is filled by calling `get_repo()` on every request. In tests, `app.dependency_overrides[get_repo] = lambda: fake` swaps in another provider for the whole app; clear it afterwards.
   **Seen in:** `repo: Repo` in every route; the `client` fixture in `conftest.py`.
 
 - **Provider function** — a function whose only job is to hand out a dependency, such as `get_repo()`. `Depends` needs something it can call, tests replace it through `dependency_overrides`, and it is where per-request setup goes (opening and closing a database connection) without the routes changing.
-  **Seen in:** `get_repo` in `main.py`, which lends out a pooled connection when `DATABASE_URL` is set and the in-memory store otherwise.
+  **Seen in:** `get_repo` in `main.py`, which lends out a pooled connection when `DATABASE_URL` is set and the in-memory store under `STORAGE=memory`.
 
 - **`Annotated[T, extra]`** — a type hint that carries extra information: the type is still `T` for editors and type checkers, while libraries read the extra part. FastAPI uses it for `Annotated[LinkRepository, Depends(get_repo)]`, and giving it a name (a type alias such as `Repo`) avoids repeating it on every route.
   **Seen in:** `Repo = Annotated[LinkRepository, Depends(get_repo, ...)]` in `main.py`.
 
+## Correctness under concurrency and bad data
+
 - **Check-then-act race** — "check whether X exists, then act on it" in two steps leaves a gap where another request can change X in between. One operation that does both and reports the result (`delete` returning `bool`, or an insert the database rejects on a duplicate key) closes the gap.
   **Seen in:** `delete_link` making one `repo.delete(code)` call instead of a check and then a delete; `create_link` calling `repo.add(code, url)` and using its `bool`, instead of `repo.get(code)` and then `repo.add`.
 
-- **EAFP: just try, then handle the failure** — "easier to ask forgiveness than permission". Instead of checking first ("is this code free?") and then acting, attempt the action and handle the "no" it reports. The check can go stale before the action runs; the answer the action itself gives cannot. The opposite style is LBYL, "look before you leap".
+- **EAFP: just try, then handle the failure** — "easier to ask forgiveness than permission". Attempt the action and handle the "no" it reports, instead of checking first. The check can go stale before the action runs; the action's own answer cannot. The opposite style is LBYL, "look before you leap".
+
+  ```python
+  # LBYL: another request can take the code between the two lines
+  if repo.get(code) is None:
+      repo.add(code, url)
+
+  # EAFP: one atomic call that reports whether it worked
+  if repo.add(code, url):
+      ...
+  ```
+
   **Seen in:** `if code not in RESERVED_CODES and repo.add(code, url):` in `create_link`.
 
 - **Make illegal states unrepresentable** — design types and schemas so invalid data cannot be stored at all, instead of relying on every piece of code to remember the rules. In a database that means constraints: `NOT NULL`, `PRIMARY KEY`, `UNIQUE`, `CHECK (code ~ '^[A-Za-z0-9]{6}$')`. A bug or a manual `INSERT` that breaks a rule fails loudly instead of leaving bad rows behind.
   **Seen in:** the constraints on the `links` table.
 
-- **Defense in depth** — enforce an important rule in more than one layer, so one layer's bug doesn't let bad data through. The API validates the URL with Pydantic, and the database `CHECK` rejects it again. The cost is that the rule now lives in two places, so keep the two in step, ideally with a test.
-  **Seen in:** URL and code rules checked in both `main.py` and the table definition. The URL length limit once drifted apart: Pydantic's `HttpUrl` allows 2083 characters by default and the `CHECK` allows 2048, so URLs in between returned `500`. `UrlConstraints(max_length=MAX_URL_LENGTH)` brings them back in step.
+- **Defense in depth** — enforce an important rule in more than one layer, so one layer's bug doesn't let bad data through. The cost is that the rule now lives in two places, so keep them in step, ideally with a test.
+
+  | Rule | API layer (Pydantic) | Database layer (`CHECK`) |
+  |---|---|---|
+  | URL is `http`/`https` | `HttpUrl` | `url ~ '^https?://'` |
+  | URL at most 2048 characters | `UrlConstraints(max_length=2048)` | `length(url) <= 2048` |
+  | code is 6 letters or digits | generated by `generate_code()` | `code ~ '^[A-Za-z0-9]{6}$'` |
+  | code is not a reserved word | `RESERVED_CODES` | `code NOT IN ('health', ...)` |
+
+  **Seen in:** `main.py` and the table definition. The URL length once drifted apart: `HttpUrl` allowed 2083 characters and the `CHECK` 2048, so URLs in between returned `500` until `UrlConstraints` brought them back in step.
+
+## Code style
 
 - **Import groups (`I001`)** — imports go in three blocks separated by a blank line: the standard library (`secrets`, `typing`), third-party packages (`fastapi`, `pydantic`), then your own package (`shortlink_api`), each sorted alphabetically. `ruff check --fix` sorts them for you.
   **Seen in:** the top of `main.py`.
