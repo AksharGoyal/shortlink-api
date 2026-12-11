@@ -22,6 +22,12 @@ Imagine a restaurant. Keep this picture in mind for the next four entries.
 - **`server` and other response headers** — every HTTP response starts with a status line and headers about it: `server` names the software that answered, `content-length` the body size (`0` for a redirect), `location` where to go next, `age` how long a cached copy has been stored. Each hop of a redirect is a separate response with its own headers.
   **Seen in:** `curl -i` and `curl -iL`.
 
+- **`curl` flags for checking an API** — `curl URL` sends a `GET` and prints the body. `-i` also prints the status line and headers, which is what you need for redirects. `-X POST -H 'Content-Type: application/json' -d '{...}'` sends JSON. `-s` hides the progress bar; `-o /dev/null` throws the body away; `-w '%{http_code} %{redirect_url} %{time_total}'` prints just the facts you want after the request. `curl` does not follow redirects unless you add `-L`, so you see the `302` itself.
+  **Seen in:** the smoke test after each deploy, for example `curl -s -o /dev/null -w '%{http_code} -> %{redirect_url}' URL/CODE`.
+
+- **Headers added by the platform in front of you** — a hosted app usually sits behind other servers, and each adds its own headers. `server: cloudflare`, `cf-ray` (a request ID ending in the data-centre code, such as `BOM` for Mumbai) and `cf-cache-status: DYNAMIC` (Cloudflare passed the request through without caching it) come from the CDN. `x-envoy-upstream-service-time: 2` comes from Envoy, a proxy that routes the request to your app, and says your app took 2 ms. So `server` names the front door, not your code: locally the same request says `server: uvicorn`.
+  **Seen in:** `curl -i https://shortlink-api.fastapicloud.dev/health`.
+
 - **CDN (content delivery network)** — a company (Cloudflare, Fastly, Akamai) with servers in many cities that sits in front of a website, answers from the copy nearest you and caches responses. Headers give it away: `server: cloudflare`, `cf-cache-status: HIT` (served from cache), `cf-ray: ...-FRA` (answered by the Frankfurt location).
   **Seen in:** the second hop of `curl -iL` to example.com.
 

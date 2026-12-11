@@ -7,14 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-11
+
 ### Added
 
+- The API is deployed on FastAPI Cloud at https://shortlink-api.fastapicloud.dev, with links stored in Neon Postgres.
 - Local Postgres creates two roles on first start: `shortlink_migrator`, which owns the databases and tables, and `shortlink_app`, which gets only `SELECT`, `INSERT` and `DELETE` on `links`. It also creates the `shortlink_test` database.
 - `GET /` redirects to the interactive API docs at `/docs`.
 
 ### Changed
 
 - Migrations connect through `MIGRATION_DATABASE_URL` instead of `DATABASE_URL`, so they can run as the role that owns the tables while the app runs as a role that can only read, add and delete links.
+- The required uv version is now any 0.13 release (`>=0.13.10,<0.14`) instead of exactly 0.13.13, so FastAPI Cloud's builder can install the app.
 
 ### Fixed
 
@@ -57,7 +61,8 @@ First release: create, follow, list and delete short links.
 - A generated code could match a reserved path such as `health`, which would make that link unreachable.
 - There is no authentication or rate limiting: anyone who can reach the API can create and delete links.
 
-[Unreleased]: https://github.com/AksharGoyal/shortlink-api/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/AksharGoyal/shortlink-api/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/AksharGoyal/shortlink-api/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/AksharGoyal/shortlink-api/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/AksharGoyal/shortlink-api/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/AksharGoyal/shortlink-api/releases/tag/v0.1.0
