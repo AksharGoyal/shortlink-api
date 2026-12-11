@@ -110,3 +110,9 @@ Storing data in Postgres: tables and constraints, transactions, migrations, role
 
 - **Stale pooled connections** — a pool keeps connections open between requests, but the server can close them behind its back: a serverless database suspending (scale to zero), a restart, a network timeout. The next request then gets a dead connection and fails. `ConnectionPool(..., check=ConnectionPool.check_connection)` makes the pool test each connection with a tiny query before lending it out, and replace it if it is dead, at the cost of one quick round trip.
   **Seen in:** the app's pool in `main.py`, which talks to Neon, a database that drops idle connections when it sleeps.
+
+- **Point-in-time restore (PITR)** — instead of nightly copies, the database keeps its write-ahead log (WAL), the record of every change, for a set period (the *restore window*). You can rewind to any second inside that window, for example to just before a bad migration. Past the window, changes are gone unless you also take your own dumps (`pg_dump`) and store them elsewhere.
+  **Seen in:** Neon's restore window, set per plan in the project settings.
+
+- **Database branch** — an instant copy of a database at a moment in time, like a git branch for data. It is cheap because it is *copy-on-write*: the branch shares the parent's data and stores only what changes afterwards. Use one to try a risky migration on real data, to give a pull request its own database, or as a restore point before a big change; delete it afterwards.
+  **Seen in:** Neon branches, created from the console or by the Neon GitHub integration for each pull request.

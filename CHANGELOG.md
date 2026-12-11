@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-11
+
+### Security
+
+- `GET /links` and `DELETE /links/{code}` now require an `X-API-Key` header matching the `ADMIN_API_KEY` environment variable. Without a valid key, or when `ADMIN_API_KEY` is not set, they return `401`. Creating links and following them stay public.
+
 ## [0.3.0] - 2026-12-11
 
 ### Added
@@ -61,7 +67,8 @@ First release: create, follow, list and delete short links.
 - A generated code could match a reserved path such as `health`, which would make that link unreachable.
 - There is no authentication or rate limiting: anyone who can reach the API can create and delete links.
 
-[Unreleased]: https://github.com/AksharGoyal/shortlink-api/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/AksharGoyal/shortlink-api/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/AksharGoyal/shortlink-api/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/AksharGoyal/shortlink-api/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/AksharGoyal/shortlink-api/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/AksharGoyal/shortlink-api/compare/v0.1.0...v0.1.1

@@ -14,6 +14,21 @@ Attacks a link shortener invites, and the GitHub features that guard the repo.
 - **`secrets` vs `random`** — Python's `random` is fine for games but predictable: someone who sees enough output can guess what comes next. `secrets` uses a cryptographically secure generator, so codes cannot be predicted. Use it for anything that must be unguessable.
   **Seen in:** short-code generation for `POST /links`.
 
+- **Authentication vs authorization (`401` vs `403`)** — *authentication* asks "who are you?"; *authorization* asks "are you allowed to do this?". `401 Unauthorized` (badly named) means "I don't know who you are": the credential is missing or wrong. `403 Forbidden` means "I know who you are, and you may not". With a single admin key there is no "known but not allowed", so every failure is `401`.
+  **Seen in:** `DELETE /links/{code}` answering `401` without a valid `X-API-Key`.
+
+- **API key** — a long random secret the client sends in a header (here `X-API-Key`) to prove it may use protected routes. The server keeps its own copy in a secret environment variable, never in the code. Simple, but all-or-nothing: anyone holding the key is the admin, so keep it out of the repo and the browser, and rotate it if it leaks.
+  **Seen in:** `ADMIN_API_KEY` in the local env file and as a secret in FastAPI Cloud, guarding `DELETE /links/{code}` and `GET /links`.
+
+- **Fail closed** — when a security check can't run (no key configured, the auth service is down), deny instead of allow. Failing *open* turns a missing setting into a public hole nobody notices; failing *closed* turns it into a `401` that someone reports straight away. It is "choose the option that's safe to get wrong" applied to security.
+  **Seen in:** the admin routes refusing every request when `ADMIN_API_KEY` is unset.
+
+- **Timing attack and `secrets.compare_digest`** — `a == b` on strings stops at the first character that differs, so a wrong guess that shares more leading characters takes slightly longer. By timing many requests, an attacker can find the secret one character at a time. `secrets.compare_digest(a, b)` always takes the same time however much matches, so the timing gives nothing away. On `str` it accepts only ASCII and raises `TypeError` otherwise, so compare `.encode()`d bytes: a header with an accented character must give `401`, not `500`.
+  **Seen in:** comparing the `X-API-Key` header with `ADMIN_API_KEY`.
+
+- **Key rotation** — replacing a secret with a new one: generate it, store it where the server reads it, restart or redeploy, and the old one stops working. A lost key is not recovered, it is rotated, because good secret stores never show a saved value again. Rotate at once if a key may have leaked; losing a key only locks you out, while leaking one lets someone else in. Scheduled rotation only pays off when a secrets manager both updates the server and hands the new key to everyone who uses it; otherwise each automatic rotation just locks the humans out. The long-term alternative is short-lived credentials (tokens that expire in minutes or hours), which make rotation unnecessary.
+  **Seen in:** replacing `ADMIN_API_KEY` in FastAPI Cloud and redeploying.
+
 - **Repository security features** — free switches for public repos under Settings → Advanced Security:
   - *Dependabot alerts*: tell you when a dependency has a known vulnerability (a CVE).
   - *Dependabot security updates*: open a fix PR for that vulnerability straight away, skipping the weekly schedule and the cooldown.

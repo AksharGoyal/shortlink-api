@@ -34,10 +34,10 @@ def test_redirect_unknown_code_returns_404(client):
     assert response.json() == {"detail": "Link not found"}
 
 
-def test_list_links_returns_items_and_total(client, make_link):
+def test_list_links_returns_items_and_total(client, make_link, admin_headers):
     make_link("https://a.example")
     make_link("https://b.example")
-    response = client.get("/links")
+    response = client.get("/links", headers=admin_headers)
     assert response.status_code == 200
     body = response.json()
     assert body["total"] == 2
@@ -48,40 +48,46 @@ def test_list_links_returns_items_and_total(client, make_link):
 
 
 @pytest.mark.parametrize("bad_limit", [0, -5, 101])
-def test_list_links_rejects_out_of_range_limit(client, bad_limit):
-    response = client.get("/links", params={"limit": bad_limit})
+def test_list_links_rejects_out_of_range_limit(client, bad_limit, admin_headers):
+    response = client.get("/links", params={"limit": bad_limit}, headers=admin_headers)
     assert response.status_code == 422
 
 
-def test_list_links_paginates_with_limit_and_offset(client, make_link):
+def test_list_links_paginates_with_limit_and_offset(client, make_link, admin_headers):
     for url in ["https://a.example", "https://b.example", "https://c.example"]:
         make_link(url)
-    response = client.get("/links", params={"limit": 1, "offset": 1})
+    response = client.get(
+        "/links", params={"limit": 1, "offset": 1}, headers=admin_headers
+    )
     assert response.status_code == 200
     body = response.json()
     assert [item["url"] for item in body["items"]] == ["https://b.example/"]
     assert body["total"] == 3
 
 
-def test_list_links_offset_past_end_returns_empty_page(client, make_link):
+def test_list_links_offset_past_end_returns_empty_page(
+    client, make_link, admin_headers
+):
     for url in ["https://a.example", "https://b.example"]:
         make_link(url)
-    response = client.get("/links", params={"limit": 1, "offset": 5})
+    response = client.get(
+        "/links", params={"limit": 1, "offset": 5}, headers=admin_headers
+    )
     assert response.status_code == 200
     body = response.json()
     assert body["items"] == []
     assert body["total"] == 2
 
 
-def test_delete_link_returns_204_and_removes_it(client, make_link):
+def test_delete_link_returns_204_and_removes_it(client, make_link, admin_headers):
     code = make_link("https://example.com")["code"]
-    response = client.delete(f"/links/{code}")
+    response = client.delete(f"/links/{code}", headers=admin_headers)
     assert response.status_code == 204
     assert client.get(f"/{code}", follow_redirects=False).status_code == 404
 
 
-def test_delete_unknown_link_returns_404(client):
-    response = client.delete("/links/doesnotexist")
+def test_delete_unknown_link_returns_404(client, admin_headers):
+    response = client.delete("/links/doesnotexist", headers=admin_headers)
     assert response.status_code == 404
     assert response.json() == {"detail": "Link not found"}
 
@@ -125,3 +131,30 @@ def test_root_redirects_to_docs(client):
     response = client.get("/", follow_redirects=False)
     assert response.status_code == 307
     assert response.headers["location"] == "/docs"
+
+
+@pytest.mark.usefixtures("admin_headers")  # configures the server's key
+def test_delete_without_key(client):
+    response = client.delete("/links/abc123")
+    assert response.status_code == 401
+    assert response.json() == {"detail": "Invalid or missing API key"}
+
+
+@pytest.mark.usefixtures("admin_headers")  # configures the server's key
+def test_delete_with_invalid_key(client):
+    response = client.delete("/links/abc123", headers={"X-API-Key": "wrong-key"})
+    assert response.status_code == 401
+    assert response.json() == {"detail": "Invalid or missing API key"}
+
+
+@pytest.mark.usefixtures("admin_headers")  # configures the server's key
+def test_list_without_key(client):
+    response = client.get("/links")
+    assert response.status_code == 401
+    assert response.json() == {"detail": "Invalid or missing API key"}
+
+
+def test_admin_routes_refuse_when_key_not_configured(client, monkeypatch):
+    monkeypatch.delenv("ADMIN_API_KEY", raising=False)
+    response = client.delete("/links/abc123", headers={"X-API-Key": "anything"})
+    assert response.status_code == 401
