@@ -14,6 +14,9 @@ Habits and design principles for keeping changes small, clear, safe and reviewab
 - **Fail loudly on bad input** — reject input that makes no sense instead of quietly guessing what was meant. Turning `limit=-5` into the default would hide a bug in the client; a `422` tells them right away.
   **Seen in:** `Query(20, ge=1, le=100)` on `GET /links`.
 
+- **A silent fallback is a hidden failure** — code that quietly switches to a weaker mode when something is missing ("no `DATABASE_URL`, so keep links in memory") keeps working while doing the wrong thing. Locally that is a convenience; in production it means data lost on every restart and no error to warn you. Let required settings fail at startup in production, and keep fallbacks for development only.
+  **Seen in:** the app using in-memory storage whenever `DATABASE_URL` is unset, which is why the deploy sets that secret before the first deploy.
+
 - **Every retry loop needs an exit** — retrying is a good fix for rare failures (a random code that is already taken), but "retry forever" turns a bug or a full keyspace into a hang. Cap the attempts and fail clearly when they run out.
   **Seen in:** the bounded retry in `create_link`.
 

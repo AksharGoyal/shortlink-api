@@ -74,12 +74,21 @@ Storing data in Postgres: tables and constraints, transactions, migrations, role
 - **`GRANT` and `REVOKE`** — give a role a right on an object, and take it back: `GRANT SELECT, INSERT, DELETE ON links TO shortlink_app`. A table's owner can grant rights on it without being a superuser. Keeping the grants in a migration versions them together with the table, and the migration's `downgrade` revokes exactly what its `upgrade` granted.
   **Seen in:** the `grant app role access to links` migration (`2a994602ede6`), which gives `shortlink_app` only the three rights the endpoints use, with no `UPDATE`, `TRUNCATE` or `DROP`.
 
+- **Setting a role's password: `\password` vs `ALTER ROLE`** — psql's `\password name` asks for the password without showing it and sends only a hash, so it never appears in SQL, logs or history. Some managed hosts refuse hashes because they manage passwords themselves (Neon replies `Neon only supports being given plaintext passwords`); there you use `ALTER ROLE name PASSWORD '...'` over an encrypted connection, from a client whose history is thrown away. Use long random passwords of letters and digits, so they need no escaping in connection URLs.
+  **Seen in:** setting the `shortlink_migrator` and `shortlink_app` passwords on Neon from a throwaway `docker run --rm` psql.
+
+- **psql prompt states** — the prompt shows what psql is waiting for. `neondb=>` is ready for a new statement; `neondb->` means the previous statement is unfinished (usually a missing `;`), so nothing has been sent yet; `'` or `"` in that spot means an open quote. `\r` clears the unfinished buffer.
+  **Seen in:** `CREATE ROLE` lines that never ran because they sat in the buffer at a `neondb-?>` prompt.
+
 - **`\du`, `\l` and `\dp`** — psql shortcuts, not SQL (like `\dt`). `\du` lists roles with their attributes (`Superuser`, `Create role`, ...), `\l` lists databases with their owners, and `\dp` ("display privileges") lists who may do what on tables, views and sequences. `\dp` also has a *Column privileges* column, for rights on single columns, and a *Policies* column, for row-level security rules.
   **Seen in:** checking that the init script created the roles, and that `shortlink_app` got its rights on `links`.
 
 - **Access privileges column** — the compact permission list that `\l` and `\dp` print, one `grantee=rights/grantor` entry per line: *grantee* has these *rights*, given by *grantor*. An empty grantee means `PUBLIC` (every role), and an empty column means the defaults apply. Each letter is one right, and case matters:
   - on databases: `c` connect, `C` create schemas, `T` temporary tables
   - on tables: `r` select ("read"), `a` insert ("append"), `w` update ("write"), `d` delete, `D` truncate, `x` references (foreign keys pointing at it), `t` trigger, `m` maintain (`VACUUM`, `ANALYZE` and similar)
+
+- **Schema rights: `USAGE` and `CREATE`** — a schema is a namespace for tables (`public` is the default). `U` (`USAGE`) lets a role look up objects in it, `C` (`CREATE`) lets it create new ones. `pg_database_owner` is a built-in stand-in for "whoever owns this database", so `public` is owned by the database's owner without naming it. Since Postgres 15, only that owner may create in `public`; other roles need `GRANT CREATE ON SCHEMA public`.
+  **Seen in:** `shortlink_migrator=C/pg_database_owner` on Neon, where the migrator gets `CREATE` on `public` instead of owning the database.
 
   The owner's entry lists every letter. It is the same information as Snowflake's `SHOW GRANTS`, packed into one cell.
   **Seen in:** `=c/shortlink` on `template1` (every role may connect) and `shortlink_app=ard/shortlink_migrator` on `links` (insert, select, delete, granted by the owner).
@@ -92,3 +101,9 @@ Storing data in Postgres: tables and constraints, transactions, migrations, role
 
 - **Connection pooler (PgBouncer)** — a separate service between the app and Postgres that lets thousands of app connections share a few real database connections. Managed hosts often offer one as a second, "pooled" connection URL.
   **Seen in:** a managed Postgres offering a pooled and a direct connection string.
+
+- **Pooled vs direct connection URL** — managed Postgres hosts often give two addresses for the same database: a pooled one (Neon's has `-pooler` in the host) that goes through PgBouncer, and a direct one straight to Postgres. The app uses the pooled URL, so many app connections share a few real ones. Migrations and admin work use the direct URL, because schema changes and session settings can misbehave when consecutive statements land on different real connections.
+  **Seen in:** the app's `DATABASE_URL` using the `-pooler` host, and `MIGRATION_DATABASE_URL` and psql using the direct host.
+
+- **Scale to zero** — a serverless database (Neon's free plan) stops its compute after a few minutes without queries and starts it again on the next connection. It saves cost, but the first query after a pause waits for the wake-up (around half a second), and open idle connections are cut with `terminating connection due to administrator command`. Clients should reconnect and retry.
+  **Seen in:** a psql session to Neon dropping after a few idle minutes, then reconnecting with `Attempting reset: Succeeded`.

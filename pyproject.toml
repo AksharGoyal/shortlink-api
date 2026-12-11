@@ -17,6 +17,9 @@ dependencies = [
 [tool.uv]
 required-version = "==0.13.13"
 
+[tool.fastapi]
+entrypoint = "shortlink_api.main:app"
+
 [build-system]
 requires = ["uv_build>=0.9.22,<0.14.0"]
 build-backend = "uv_build"
