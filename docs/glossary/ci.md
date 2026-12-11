@@ -35,6 +35,16 @@ The checks every change goes through, how the workflows run them, and the rules 
 - **Job name = check name** — GitHub shows the check as `<workflow name> / <job name>` (here `Lint / lint` and `Test / test`), but branch rules require only the job name, such as `test`. Renaming the workflow is safe; renaming the job is not. Rename the job later and the required check never shows up, so every PR waits forever. Name it for everything it does before making it required.
   **Seen in:** the `lint` and `test` jobs.
 
+- **Skipping a required check safely** — a workflow-level `paths-ignore` stops the workflow from starting, so a required check never reports and the PR waits forever ("Expected — Waiting for status"). Skip at the *job* level instead: a small job decides, and the required job runs only `if:` it said so. A job skipped by `if:` counts as passed. Make the skip fail-safe: run unless the decision is a clear "no", so a broken decision job runs the tests instead of skipping them.
+
+  ```yaml
+  test:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+  ```
+
+  **Seen in:** `test.yml`, where pull requests that change only `docs/` skip the tests; `lint` still runs, because ruff checks the code in Markdown too.
+
 - **`concurrency` and `cancel-in-progress`** — runs of the same workflow on the same branch share one queue, and a new push cancels the older run, so CI minutes aren't spent testing a commit nobody cares about anymore.
 
   ```yaml
