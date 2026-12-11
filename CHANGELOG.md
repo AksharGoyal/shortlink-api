@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The app refuses to start when `DATABASE_URL` is not set, instead of silently keeping links in memory. Set `STORAGE=memory` to use in-memory storage on purpose, for local development.
+
 ## [0.4.0] - 2026-12-11
 
 ### Security

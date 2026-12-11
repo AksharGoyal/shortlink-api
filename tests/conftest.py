@@ -19,7 +19,8 @@ ALEMBIC_INI = Path(__file__).parent.parent / "alembic.ini"
 
 
 @pytest.fixture
-def client() -> Iterator[TestClient]:
+def client(monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
+    monkeypatch.setenv("STORAGE", "memory")  # opt in, so startup works without a DB
     repo = InMemoryLinkRepository()
     app.dependency_overrides[get_repo] = lambda: repo
     with TestClient(app) as test_client:

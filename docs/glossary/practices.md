@@ -17,6 +17,9 @@ Habits and design principles for keeping changes small, clear, safe and reviewab
 - **A silent fallback is a hidden failure** — code that quietly switches to a weaker mode when something is missing ("no `DATABASE_URL`, so keep links in memory") keeps working while doing the wrong thing. Locally that is a convenience; in production it means data lost on every restart and no error to warn you. Let required settings fail at startup in production, and keep fallbacks for development only.
   **Seen in:** the app using in-memory storage whenever `DATABASE_URL` is unset, which is why the deploy sets that secret before the first deploy.
 
+- **Opt in to the risky mode, not out of it** — make the safe behaviour the default and require an explicit setting for the shortcut. "Use memory unless `APP_ENV=production`" fails silently when someone forgets the flag; "require a database unless `STORAGE=memory`" fails loudly at startup instead. The same idea as fail closed, and as tests that set their own fake key: whatever is fake or unsafe is switched on on purpose, where you can see it.
+  **Seen in:** the app refusing to start without `DATABASE_URL` unless `STORAGE=memory` is set for local development and tests.
+
 - **Every retry loop needs an exit** — retrying is a good fix for rare failures (a random code that is already taken), but "retry forever" turns a bug or a full keyspace into a hang. Cap the attempts and fail clearly when they run out.
   **Seen in:** the bounded retry in `create_link`.
 
@@ -75,6 +78,9 @@ Habits and design principles for keeping changes small, clear, safe and reviewab
 
 - **Type checker** — a tool (mypy, pyright, ty) that reads type hints and reports mismatches before the code runs. Python itself ignores hints at run time, so without a checker a `Protocol` or `-> str` is documentation that nothing enforces: a missing method only shows up as a crash on the request that needs it. Run one in pre-commit and CI like the linter.
   **Seen in:** `get_repo() -> LinkRepository`, the line a checker would flag if the repository lost a method; `uv run ty check` in `lint.yml` and `.pre-commit-config.yaml`.
+
+- **Type narrowing** — a type checker follows your `if`s. After `if url is None: ... return`, it knows `url` is a `str` below that point, so passing it where a `str` is required is fine. When a branch can fall through with `None` still possible, the checker reports it, often catching a real logic bug rather than a typing nit.
+  **Seen in:** ty flagging `ConnectionPool(url, ...)` with `url: str | None` because the `STORAGE=memory` case fell through to the pool code.
 
 - **Dependency inversion** — high-level code (the routes, the business rules) should depend on an interface, and the low-level detail (a dict, Postgres) should implement it. Swapping the detail then needs no change to the high-level code. It is the "D" in SOLID.
   **Seen in:** routes taking a `LinkRepository`, so the same routes run on in-memory storage or Postgres.
