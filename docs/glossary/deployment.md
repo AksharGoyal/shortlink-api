@@ -50,7 +50,13 @@ How the app goes from a laptop to a public URL: the hosting platform, secrets, a
 - **Push vs pull deploys** — in a *pull* (git integration) deploy, the platform watches the repository and deploys every push to `main` by itself. In a *push* deploy, your CI decides when to deploy and runs the deploy command with a token. Pull is simpler; push lets you put steps in front of the deploy, such as tests and migrations, so the order is guaranteed.
   **Seen in:** the planned `deploy.yml`, which runs `alembic upgrade head` and then `fastapi deploy`, instead of FastAPI Cloud deploying on every push.
 
-- **Smoke test** — a few quick requests right after a deploy that prove the essentials work end to end in the real environment: the app answers (`/health`), it can write (`POST /links` returns `201`), it can read back what it wrote (the code redirects with `302`), and protected routes refuse without a key (`401`). It doesn't replace the test suite; it catches what only production has, such as a wrong secret, a missing grant or a network rule.
+- **Smoke test** — a few quick requests right after a deploy, proving the essentials work in the real environment:
+  - the app answers (`/health` returns `200`)
+  - it can write (`POST /links` returns `201`)
+  - it can read back what it wrote (the code redirects with `302`)
+  - protected routes refuse without a key (`401`)
+
+  It doesn't replace the test suite. It catches what only production has: a wrong secret, a missing permission, a network rule. The name comes from electronics: switch it on and check nothing smokes.
   **Seen in:** the `curl` checks run against the FastAPI Cloud URL after `fastapi deploy`.
 
 - **Rollout: "deployed" isn't "live" yet** — a platform builds the new version (a *revision*), starts it, checks it's healthy, and only then moves traffic over from the old one. Your deploy command can finish while requests still reach the old revision for a little while. A smoke test run in that gap tests the old code and passes or fails for the wrong reason. Make the new version identifiable (for example a `version` field in `/health`) and wait until it shows up before smoke testing. Like a shop changing its menu: the printer finished, but the old menus are still on the tables until a waiter swaps them.
