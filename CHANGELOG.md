@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Breaking:** the API moved under `/v1`: `POST /v1/links`, `GET /v1/links` and `DELETE /v1/links/{code}`. The old `/links` routes are gone. Short links (`GET /{code}`), `/health` and `/docs` stay where they were.
 - The Deploy workflow installs only the app's own dependencies, not the development tools, and creates the GitHub release itself once the new version is live.
 
 ## [0.7.0] - 2026-12-13

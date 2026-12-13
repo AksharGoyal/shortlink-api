@@ -37,6 +37,12 @@ How the endpoints are shaped: URLs, methods, validation, status codes and list r
 - **Reserved words** — paths the app needs for itself (`health`, `links`, `docs`, `redoc`, `openapi.json`) that a short code must never take. A random 6-character code could come out as `health` and be unreachable forever. Only `health` can collide at today's length, but the set lists them all so changing `CODE_LENGTH` can't quietly open a hole.
   **Seen in:** `RESERVED_CODES` in `codes.py`; `create_link` regenerates any code that is reserved or already taken.
 
+- **API versioning (`/v1`)** — putting a version in the URL, so the contract can change later without breaking clients that rely on the old one: a future `/v2/links` can live next to `/v1/links`. Only the API moves under it; short links stay at the root, because `sho.rt/aB3x9Q` must stay short, and `/health` belongs to the hosting, not the contract. Like a building adding a new wing instead of rebuilding the old one while people are inside.
+  **Seen in:** `POST /v1/links` and friends in 0.8.0.
+
+- **`APIRouter`** — a group of routes defined together and attached to the app in one line, optionally under a shared prefix. `APIRouter(prefix="/v1")` makes every route in it start with `/v1`, so the prefix is written once. `app.include_router` copies the routes that exist *at that moment*, so call it after defining them; a route added later is silently missing. Like a Flask blueprint.
+  **Seen in:** the `/v1` routes in `main.py`.
+
 ## Validation and the published contract
 
 - **Pydantic model (declarative validation)** — a class that *describes* valid input instead of checking it with `if` statements. `url: HttpUrl` alone rejects anything that isn't an `http` or `https` URL, before your function even runs. The same model also builds the `/docs` page.

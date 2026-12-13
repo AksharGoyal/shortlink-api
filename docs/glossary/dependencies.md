@@ -83,6 +83,9 @@ Version numbers, lockfiles, dependency updates and releases.
 
 ## Releases
 
+- **Released versions are permanent** — a tag name points to exactly one commit, and once a version is published it never moves. Git can force a tag onto another commit (`git tag -f`), but everyone who already fetched it keeps the old one, so "0.7.0" would mean different code to different people; here it would also redeploy. Fix a mistake by releasing the next patch version instead. Like a book's printing: you don't swap pages in copies already sold, you print a corrected edition.
+  **Seen in:** fixing problems in 0.7.0 by planning 0.7.1, never by re-tagging `v0.7.0`.
+
 - **Changelog (Keep a Changelog)** — a file written for *users* of the project, not a copy of the git log. Each version gets a dated section with groups such as *Added*, *Changed*, *Fixed* and *Removed*; an *Unreleased* section collects changes waiting for the next release. Listing *Known limitations* is honest about what a version doesn't do.
   **Seen in:** `CHANGELOG.md`.
 

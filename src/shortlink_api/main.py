@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 from importlib.metadata import version
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import RedirectResponse
 from psycopg_pool import ConnectionPool
 from pydantic import BaseModel, Field, HttpUrl, UrlConstraints
@@ -95,7 +95,10 @@ def root() -> RedirectResponse:
     return RedirectResponse(url="/docs")
 
 
-@app.post("/links", status_code=201, dependencies=[Depends(rate_limit)])
+v1 = APIRouter(prefix="/v1")
+
+
+@v1.post("/links", status_code=201, dependencies=[Depends(rate_limit)])
 def create_link(payload: LinkCreate, repo: Repo, now: Now) -> dict[str, str]:
     repo.purge_expired(now - PURGE_AFTER)
     url = str(payload.url)
@@ -107,7 +110,7 @@ def create_link(payload: LinkCreate, repo: Repo, now: Now) -> dict[str, str]:
     raise HTTPException(status_code=503, detail="Could not generate a unique code")
 
 
-@app.get("/links", dependencies=[Depends(require_admin)])
+@v1.get("/links", dependencies=[Depends(require_admin)])
 def list_links(
     repo: Repo,
     limit: int = Query(20, ge=1, le=100),
@@ -120,10 +123,13 @@ def list_links(
     }
 
 
-@app.delete("/links/{code}", status_code=204, dependencies=[Depends(require_admin)])
+@v1.delete("/links/{code}", status_code=204, dependencies=[Depends(require_admin)])
 def delete_link(code: str, repo: Repo) -> None:
     if not repo.delete(code):
         raise HTTPException(status_code=404, detail="Link not found")
+
+
+app.include_router(v1)  # after the routes above: it copies them, later ones are missed
 
 
 @app.get("/{code}")

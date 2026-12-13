@@ -9,7 +9,7 @@ from shortlink_api.repository import InMemoryLinkRepository
 
 
 def test_create_link_returns_201_with_code(client):
-    response = client.post("/links", json={"url": "https://example.com"})
+    response = client.post("/v1/links", json={"url": "https://example.com"})
     assert response.status_code == 201
     body = response.json()
     assert body["url"] == "https://example.com/"
@@ -18,7 +18,7 @@ def test_create_link_returns_201_with_code(client):
 
 @pytest.mark.parametrize("bad_url", ["not a url", "ftp://example.com", "htp://x"])
 def test_create_link_rejects_invalid_url(client, bad_url):
-    response = client.post("/links", json={"url": bad_url})
+    response = client.post("/v1/links", json={"url": bad_url})
     assert response.status_code == 422
 
 
@@ -44,7 +44,7 @@ def test_redirect_unknown_code_returns_404(client):
 def test_list_links_returns_items_and_total(client, make_link, admin_headers):
     make_link("https://a.example")
     make_link("https://b.example")
-    response = client.get("/links", headers=admin_headers)
+    response = client.get("/v1/links", headers=admin_headers)
     assert response.status_code == 200
     body = response.json()
     assert body["total"] == 2
@@ -56,7 +56,9 @@ def test_list_links_returns_items_and_total(client, make_link, admin_headers):
 
 @pytest.mark.parametrize("bad_limit", [0, -5, 101])
 def test_list_links_rejects_out_of_range_limit(client, bad_limit, admin_headers):
-    response = client.get("/links", params={"limit": bad_limit}, headers=admin_headers)
+    response = client.get(
+        "/v1/links", params={"limit": bad_limit}, headers=admin_headers
+    )
     assert response.status_code == 422
 
 
@@ -64,7 +66,7 @@ def test_list_links_paginates_with_limit_and_offset(client, make_link, admin_hea
     for url in ["https://a.example", "https://b.example", "https://c.example"]:
         make_link(url)
     response = client.get(
-        "/links", params={"limit": 1, "offset": 1}, headers=admin_headers
+        "/v1/links", params={"limit": 1, "offset": 1}, headers=admin_headers
     )
     assert response.status_code == 200
     body = response.json()
@@ -78,7 +80,7 @@ def test_list_links_offset_past_end_returns_empty_page(
     for url in ["https://a.example", "https://b.example"]:
         make_link(url)
     response = client.get(
-        "/links", params={"limit": 1, "offset": 5}, headers=admin_headers
+        "/v1/links", params={"limit": 1, "offset": 5}, headers=admin_headers
     )
     assert response.status_code == 200
     body = response.json()
@@ -88,13 +90,13 @@ def test_list_links_offset_past_end_returns_empty_page(
 
 def test_delete_link_returns_204_and_removes_it(client, make_link, admin_headers):
     code = make_link("https://example.com")["code"]
-    response = client.delete(f"/links/{code}", headers=admin_headers)
+    response = client.delete(f"/v1/links/{code}", headers=admin_headers)
     assert response.status_code == 204
     assert client.get(f"/{code}", follow_redirects=False).status_code == 404
 
 
 def test_delete_unknown_link_returns_404(client, admin_headers):
-    response = client.delete("/links/doesnotexist", headers=admin_headers)
+    response = client.delete("/v1/links/doesnotexist", headers=admin_headers)
     assert response.status_code == 404
     assert response.json() == {"detail": "Link not found"}
 
@@ -109,7 +111,7 @@ def test_create_link_skips_reserved_and_taken_codes(client, make_link, monkeypat
     taken = make_link("https://first.example")["code"]
     codes = iter(["health", taken, "abc123"])
     monkeypatch.setattr("shortlink_api.main.generate_code", lambda: next(codes))
-    response = client.post("/links", json={"url": "https://second.example"})
+    response = client.post("/v1/links", json={"url": "https://second.example"})
     assert response.status_code == 201
     assert response.json()["code"] == "abc123"
     first = client.get(f"/{taken}", follow_redirects=False)
@@ -118,19 +120,19 @@ def test_create_link_skips_reserved_and_taken_codes(client, make_link, monkeypat
 
 def test_create_link_returns_503_when_no_free_code(client, monkeypatch):
     monkeypatch.setattr("shortlink_api.main.generate_code", lambda: "health")
-    response = client.post("/links", json={"url": "https://second.example"})
+    response = client.post("/v1/links", json={"url": "https://second.example"})
     assert response.status_code == 503
     assert response.json() == {"detail": "Could not generate a unique code"}
 
 
 def test_create_link_accepts_url_of_exactly_2048_chars(client):
     url = "https://example.com/" + "a" * 2028
-    assert client.post("/links", json={"url": url}).status_code == 201
+    assert client.post("/v1/links", json={"url": url}).status_code == 201
 
 
 def test_create_link_rejects_url_over_2048_chars(client):
     url = "https://example.com/" + "a" * 2029  # 2049 characters
-    response = client.post("/links", json={"url": url})
+    response = client.post("/v1/links", json={"url": url})
     assert response.status_code == 422
 
 
@@ -142,28 +144,28 @@ def test_root_redirects_to_docs(client):
 
 @pytest.mark.usefixtures("admin_headers")  # configures the server's key
 def test_delete_without_key(client):
-    response = client.delete("/links/abc123")
+    response = client.delete("/v1/links/abc123")
     assert response.status_code == 401
     assert response.json() == {"detail": "Invalid or missing API key"}
 
 
 @pytest.mark.usefixtures("admin_headers")  # configures the server's key
 def test_delete_with_invalid_key(client):
-    response = client.delete("/links/abc123", headers={"X-API-Key": "wrong-key"})
+    response = client.delete("/v1/links/abc123", headers={"X-API-Key": "wrong-key"})
     assert response.status_code == 401
     assert response.json() == {"detail": "Invalid or missing API key"}
 
 
 @pytest.mark.usefixtures("admin_headers")  # configures the server's key
 def test_list_without_key(client):
-    response = client.get("/links")
+    response = client.get("/v1/links")
     assert response.status_code == 401
     assert response.json() == {"detail": "Invalid or missing API key"}
 
 
 def test_admin_routes_refuse_when_key_not_configured(client, monkeypatch):
     monkeypatch.delenv("ADMIN_API_KEY", raising=False)
-    response = client.delete("/links/abc123", headers={"X-API-Key": "anything"})
+    response = client.delete("/v1/links/abc123", headers={"X-API-Key": "anything"})
     assert response.status_code == 401
 
 
@@ -184,7 +186,9 @@ def freeze_time(at: datetime) -> None:
 
 def post_link(client, ip="203.0.113.7"):
     return client.post(
-        "/links", json={"url": "https://example.com"}, headers={"CF-Connecting-IP": ip}
+        "/v1/links",
+        json={"url": "https://example.com"},
+        headers={"CF-Connecting-IP": ip},
     )
 
 
@@ -234,7 +238,7 @@ def test_create_link_expires_in_7_days_by_default(client):
 def test_create_link_accepts_expires_in_days(client):
     freeze_time(T0)
     response = client.post(
-        "/links", json={"url": "https://example.com", "expires_in_days": 30}
+        "/v1/links", json={"url": "https://example.com", "expires_in_days": 30}
     )
     assert response.json()["expires_at"] == (T0 + timedelta(days=30)).isoformat()
 
@@ -242,7 +246,7 @@ def test_create_link_accepts_expires_in_days(client):
 @pytest.mark.parametrize("days", [0, 366, -1])
 def test_create_link_rejects_out_of_range_expiry(client, days):
     response = client.post(
-        "/links", json={"url": "https://example.com", "expires_in_days": days}
+        "/v1/links", json={"url": "https://example.com", "expires_in_days": days}
     )
     assert response.status_code == 422
 
@@ -275,3 +279,14 @@ def test_expired_links_are_purged_after_30_days(client):
     freeze_time(T0 + timedelta(days=7 + 30, seconds=1))
     post_link(client, ip="203.0.113.9")
     assert client.get(f"/{code}", follow_redirects=False).status_code == 404
+
+
+def test_api_routes_are_versioned(client):
+    paths = set(client.get("/openapi.json").json()["paths"])
+    assert paths == {"/health", "/v1/links", "/v1/links/{code}", "/{code}"}
+
+
+def test_unversioned_api_routes_are_gone(client, admin_headers):
+    assert client.post("/links", json={"url": "https://example.com"}).status_code == 405
+    assert client.get("/links", headers=admin_headers).status_code == 404
+    assert client.delete("/links/abc123", headers=admin_headers).status_code == 404
