@@ -16,6 +16,18 @@ Attacks a link shortener invites, and the GitHub features that guard the repo.
 - **`secrets` vs `random`** — Python's `random` is fine for games but predictable: someone who sees enough output can guess what comes next. `secrets` uses a cryptographically secure generator, so codes cannot be predicted. Use it for anything that must be unguessable.
   **Seen in:** short-code generation for `POST /links`.
 
+- **Spoofed client IP (`X-Forwarded-For`)** — proxies add the address they received a request from to `X-Forwarded-For`, so the server can see who really called. But the client can send the header too, and the proxies only *append* to it: the leftmost entry is whatever the client typed. Trusting it lets an attacker claim a new IP on every request and walk past a per-IP rate limit. Trust only a header your outermost proxy *sets* and refuses to accept from outside, like a passport stamp only the border guard can add. Cloudflare's `CF-Connecting-IP` is that header: Cloudflare overwrites it, and a request that arrives already carrying one is rejected with `403 error code: 1000`.
+
+  ```text
+  curl -H 'X-Forwarded-For: 1.2.3.4'   →  request.client.host == "1.2.3.4"   (faked)
+  curl -H 'CF-Connecting-IP: 5.6.7.8'  →  403 from Cloudflare             (refused)
+  ```
+
+  **Seen in:** a temporary `/debug/ip` route on FastAPI Cloud, which showed `request.client.host` taking the faked value.
+
+- **IPv6 `/64` per household** — an internet provider usually gives each home or phone a whole block of IPv6 addresses (a `/64`: the first half of the address is fixed, the second half is free). A script can switch to a new address inside its block for free, so per-address limits count IPv6 clients by their `/64` block; IPv4 clients are counted per address. Like a block of flats: limit the building, not each door number.
+  **Seen in:** the rate limiter's client key, using Python's `ipaddress.ip_network(f"{ip}/64", strict=False)`.
+
 ## Protecting admin routes
 
 How a request to an admin route is checked:
@@ -38,7 +50,8 @@ How a request to an admin route is checked:
   **Seen in:** `ADMIN_API_KEY` in the local env file and as a secret in FastAPI Cloud, guarding `DELETE /links/{code}` and `GET /links`.
 
 - **Fail closed** — when a security check can't run (no key configured, the auth service is down), deny instead of allow. Failing *open* turns a missing setting into a public hole nobody notices; failing *closed* turns it into a `401` that someone reports straight away. It is "choose the option that's safe to get wrong" applied to security.
-  **Seen in:** the admin routes refusing every request when `ADMIN_API_KEY` is unset.
+  A quiet default can fail open too: `return row[0] if row else 0` in a rate limiter would read a broken query as "first request, allowed". Raise instead.
+  **Seen in:** the admin routes refusing every request when `ADMIN_API_KEY` is unset; `hit` raising `RuntimeError` when the upsert returns no row.
 
 - **Timing attack and `secrets.compare_digest`** — `a == b` on strings stops at the first character that differs, so a guess with the right first few characters takes slightly longer. By timing many requests, an attacker can find the secret one character at a time. `compare_digest` always takes the same time, however much matches.
 

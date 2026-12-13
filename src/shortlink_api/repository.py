@@ -1,3 +1,5 @@
+from collections import defaultdict
+from datetime import datetime
 from typing import Protocol
 
 import psycopg
@@ -29,12 +31,21 @@ class LinkRepository(Protocol):
         """Return how many links are stored."""
         ...
 
+    def hit(self, key: str, window_start: datetime) -> int:
+        """Count one request for `key` in this window and return the new total."""
+        ...
+
+    def purge_rate_limits(self, before: datetime) -> int:
+        """Delete counts for windows that started before `before`; return how many."""
+        ...
+
 
 class InMemoryLinkRepository:
     """Keeps links in a dict. Data is lost when the process stops."""
 
     def __init__(self) -> None:
         self._links: dict[str, str] = {}
+        self._hits: defaultdict[tuple[str, datetime], int] = defaultdict(int)
 
     def get(self, code: str) -> str | None:
         return self._links.get(code)
@@ -54,6 +65,16 @@ class InMemoryLinkRepository:
 
     def count(self) -> int:
         return len(self._links)
+
+    def hit(self, key: str, window_start: datetime) -> int:
+        self._hits[(key, window_start)] += 1
+        return self._hits[(key, window_start)]
+
+    def purge_rate_limits(self, before: datetime) -> int:
+        old = [hit for hit in self._hits if hit[1] < before]
+        for hit in old:
+            del self._hits[hit]
+        return len(old)
 
 
 class PostgresLinkRepository:
@@ -93,3 +114,25 @@ class PostgresLinkRepository:
     def count(self) -> int:
         row = self._conn.execute("SELECT count(*) FROM links").fetchone()
         return row[0] if row else 0
+
+    def hit(self, key: str, window_start: datetime) -> int:
+        result = self._conn.execute(
+            """
+            INSERT INTO rate_limits (key, window_start, count)
+            VALUES (%s, %s, 1)
+            ON CONFLICT (key, window_start) DO UPDATE
+            SET count = rate_limits.count + 1
+            RETURNING count
+            """,
+            (key, window_start),
+        )
+        row = result.fetchone()
+        if row is None:
+            raise RuntimeError("rate limit upsert returned no row")
+        return row[0]
+
+    def purge_rate_limits(self, before: datetime) -> int:
+        result = self._conn.execute(
+            "DELETE FROM rate_limits WHERE window_start < %s", (before,)
+        )
+        return result.rowcount

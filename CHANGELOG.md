@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `POST /links` is rate limited to 10 requests per minute per client, returning `429` with a `Retry-After` header when exceeded. Clients are identified by Cloudflare's `CF-Connecting-IP` header; IPv6 clients are counted per `/64` block.
+- A migration creates the `rate_limits` table and grants `shortlink_app` `SELECT`, `INSERT`, `UPDATE` and `DELETE` on it. Run `alembic upgrade head` before deploying.
+
 ### Changed
 
 - The app refuses to start when `DATABASE_URL` is not set, instead of silently keeping links in memory. Set `STORAGE=memory` to use in-memory storage on purpose, for local development.

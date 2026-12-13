@@ -3,6 +3,7 @@ import secrets
 import string
 from collections.abc import AsyncGenerator, Iterator
 from contextlib import asynccontextmanager
+from datetime import datetime
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Security
@@ -11,6 +12,13 @@ from fastapi.security import APIKeyHeader
 from psycopg_pool import ConnectionPool
 from pydantic import BaseModel, HttpUrl, UrlConstraints
 
+from shortlink_api.ratelimit import (
+    LIMIT,
+    client_key,
+    retry_after,
+    utc_now,
+    window_start,
+)
 from shortlink_api.repository import (
     InMemoryLinkRepository,
     LinkRepository,
@@ -79,6 +87,19 @@ def require_admin(key: Annotated[str | None, Security(api_key_header)]) -> None:
         raise HTTPException(status_code=401, detail="Invalid or missing API key")
 
 
+def rate_limit(
+    request: Request, repo: Repo, now: Annotated[datetime, Depends(utc_now)]
+) -> None:
+    window = window_start(now)
+    repo.purge_rate_limits(window)
+    if repo.hit(client_key(request), window) > LIMIT:
+        raise HTTPException(
+            status_code=429,
+            detail=f"Rate limit exceeded: {LIMIT} requests per minute",
+            headers={"Retry-After": str(retry_after(now))},
+        )
+
+
 @app.get("/health")
 def health_check() -> dict[str, str]:
     return {"status": "ok"}
@@ -93,7 +114,7 @@ def generate_code() -> str:
     return "".join(secrets.choice(ALPHABET) for _ in range(CODE_LENGTH))
 
 
-@app.post("/links", status_code=201)
+@app.post("/links", status_code=201, dependencies=[Depends(rate_limit)])
 def create_link(payload: LinkCreate, repo: Repo) -> dict[str, str]:
     url = str(payload.url)
     for _ in range(MAX_ATTEMPTS):

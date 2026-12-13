@@ -96,6 +96,17 @@ Which code a request gets, roughly in the order the app decides:
 - **Rate limiting** — capping how many requests one client may make in a time window, to protect the service from overload and abuse. A rejected request gets `429 Too Many Requests` with a `Retry-After` header saying how many seconds to wait. Limit what is costly or abusable, not only what is slow: a request that writes permanent rows (storage grows forever, spam links) matters more than a fast lookup, and limiting a popular redirect would punish the people clicking it.
   **Seen in:** the limit on `POST /links` in shortlink-api; the `X-RateLimit-*` response headers on the GitHub API.
 
+- **Fixed window vs sliding window vs token bucket** — three ways to count "10 per minute".
+
+  | Algorithm | Counts | Good | Bad |
+  |---|---|---|---|
+  | Fixed window | requests per calendar minute (`10:00:00–10:00:59`) | one row per client per minute, one upsert | a burst at the boundary: 10 at `10:00:59` and 10 at `10:01:00` is 20 in two seconds |
+  | Sliding window | requests in the last 60 seconds, from now | no boundary burst | stores each request's time, or estimates from two windows |
+  | Token bucket | a bucket refilled at a steady rate; each request takes a token | allows short bursts, smooth average | more state and maths |
+
+  Like a gym that resets its "10 visits" counter on the 1st of each month (fixed), counts your last 30 days (sliding), or gives you a pass that refills one visit every 3 days (bucket). Fixed window is the simplest and is enough when the boundary burst is acceptable.
+  **Seen in:** shortlink-api's fixed one-minute windows; `retry_after` rounding up to the next whole second, so a client never retries too early.
+
 ## Lists
 
 - **Pagination** — serving a long list a page at a time, instead of dumping everything in one go.

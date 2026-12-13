@@ -175,6 +175,43 @@ What pytest does around every test that asks for `client`:
 
   **Seen in:** the admin tests in `tests/test_links.py`.
 
+- **Documentation IP addresses** — address ranges reserved for examples and tests; they never belong to a real machine, the way `555` phone numbers in films never ring anyone. Using them means a test can't accidentally point at, or expose, a real person's address.
+
+  | Range | Kind |
+  |---|---|
+  | `192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24` | IPv4 (RFC 5737) |
+  | `2001:db8::/32` | IPv6 (RFC 3849) |
+
+  `example.com` is the same idea for domain names.
+  **Seen in:** `tests/test_ratelimit.py` (`198.51.100.1`, `203.0.113.7`, `2001:db8:1:2::aaaa`).
+
+- **Building a request by hand (ASGI scope)** — a function that only reads a request's headers or client address doesn't need a server or `TestClient`: build a `Request` from a small dict, the *scope*, which is the raw description an ASGI server hands to the app. Header names and values are bytes. Like testing a letter-sorting rule by writing an envelope yourself instead of waiting for the post.
+
+  ```python
+  Request(
+      {
+          "type": "http",
+          "headers": [(b"cf-connecting-ip", b"203.0.113.7")],
+          "client": ("198.51.100.1", 1234),
+      }
+  )
+  ```
+
+  **Seen in:** `make_request` in `tests/test_ratelimit.py`.
+
+- **Injecting the clock** — code that reads the current time directly (`datetime.now()`) can only be tested by waiting, so a "resets after a minute" test would `sleep(60)` and slow the suite forever. Make "now" a dependency instead, and let tests replace it with fixed times: "a minute later" is then just a different value, and the test takes milliseconds. Like rehearsing a play with the clock hands set by the stage crew instead of waiting for the real hour.
+
+  ```python
+  def rate_limit(
+      request: Request, repo: Repo, now: Annotated[datetime, Depends(utc_now)]
+  ) -> None: ...
+
+
+  app.dependency_overrides[utc_now] = lambda: T0  # in a test: time stands still at T0
+  ```
+
+  **Seen in:** `freeze_time()` in `tests/test_links.py`; `utc_now` in `ratelimit.py`.
+
 ## Refactoring and multiple implementations
 
 - **Pure refactor** — changing the shape of code without changing its behaviour; the existing tests must pass unchanged. Commit it separately from behaviour changes, so each commit does one thing.
