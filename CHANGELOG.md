@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Breaking:** every error response uses Problem Details (RFC 9457): `{"type", "title", "status", "detail"}` with `content-type: application/problem+json`, instead of `{"detail": ...}`. Validation errors (`422`) list the invalid fields in `errors`. Unexpected server errors return a `500` in the same format, without internal details. Headers such as `Retry-After` are kept.
 - **Breaking:** the API moved under `/v1`: `POST /v1/links`, `GET /v1/links` and `DELETE /v1/links/{code}`. The old `/links` routes are gone. Short links (`GET /{code}`), `/health` and `/docs` stay where they were.
 - The Deploy workflow installs only the app's own dependencies, not the development tools, and creates the GitHub release itself once the new version is live.
 

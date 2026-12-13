@@ -106,6 +106,17 @@ Which code a request gets, roughly in the order the app decides:
 - **`5xx` means the server failed** — `500 Internal Server Error` is the generic "something broke on our side"; `503 Service Unavailable` adds "temporarily, try again". When the server can't find a free code after its retries, that's not the client's fault, so it's a `503`, not a `400` or `422`.
   **Seen in:** `create_link` running out of attempts.
 
+- **Problem Details (RFC 9457)** — a standard shape for error responses, so every error looks the same and tools already understand it. The body has `type` (a link describing the kind of problem, or `about:blank` for "just the HTTP status"), `title` (the status's name, like "Gone"), `status` (the number again, for clients that only keep the body) and `detail` (what went wrong this time); the `content-type` is `application/problem+json`. Extra fields are allowed, such as `errors` listing which input fields were wrong. Like a standard incident form: whoever reads it knows where to look.
+
+  ```json
+  {"type": "about:blank", "title": "Gone", "status": 410, "detail": "Link expired"}
+  ```
+
+  **Seen in:** every error response from 0.8.0 on.
+
+- **Exception handler** — a function FastAPI calls when a request raises a given kind of error, to turn it into a response. One handler for `HTTPException` and one for validation errors change the shape of every error in the app, instead of every route formatting its own. Like a single complaints desk that answers all customers the same way.
+  **Seen in:** the Problem Details handlers in `main.py`.
+
 ## Protecting the service
 
 - **Rate limiting** — capping how many requests one client may make in a time window, to protect the service from overload and abuse. A rejected request gets `429 Too Many Requests` with a `Retry-After` header saying how many seconds to wait. Limit what is costly or abusable, not only what is slow: a request that writes permanent rows (storage grows forever, spam links) matters more than a fast lookup, and limiting a popular redirect would punish the people clicking it.
