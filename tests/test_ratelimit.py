@@ -26,8 +26,12 @@ def test_falls_back_to_client_host_without_header():
     assert client_key(make_request(client_host="203.0.113.50")) == "203.0.113.50"
 
 
-def test_non_ip_client_host_is_used_as_is():
-    assert client_key(make_request(client_host="testclient")) == "testclient"
+def test_non_ip_client_host_gets_shared_key():
+    assert client_key(make_request(client_host="testclient")) == "unknown"
+
+
+def test_non_ip_header_gets_shared_key_whatever_its_length():
+    assert client_key(make_request(cf_ip="x" * 100)) == "unknown"
 
 
 def test_request_without_client_gets_shared_key():

@@ -117,6 +117,9 @@ Which code a request gets, roughly in the order the app decides:
 - **Exception handler** — a function FastAPI calls when a request raises a given kind of error, to turn it into a response. One handler for `HTTPException` and one for validation errors change the shape of every error in the app, instead of every route formatting its own. Like a single complaints desk that answers all customers the same way.
   **Seen in:** the Problem Details handlers in `main.py`.
 
+- **Reject impossible input early** — if a value can't possibly be valid, answer straight away instead of asking the database. Every short code is exactly 6 letters or digits, so `/favicon.ico` or `/wp-admin`, which browsers and bots request all day, get a `404` without a query. Like a bouncer turning away someone with no ticket before checking the guest list.
+  **Seen in:** `is_valid_code` in `codes.py`, used by the redirect route.
+
 ## Protecting the service
 
 - **Rate limiting** — capping how many requests one client may make in a time window, to protect the service from overload and abuse. A rejected request gets `429 Too Many Requests` with a `Retry-After` header saying how many seconds to wait. Limit what is costly or abusable, not only what is slow: a request that writes permanent rows (storage grows forever, spam links) matters more than a fast lookup, and limiting a popular redirect would punish the people clicking it.

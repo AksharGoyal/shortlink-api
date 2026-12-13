@@ -36,6 +36,9 @@ Attacks a link shortener invites, and the GitHub features that guard the repo.
 
   **Seen in:** migrating Neon with the `shortlink_migrator` connection string from the password manager.
 
+- **Don't store input you can't verify** — a value that should be an IP address but isn't one is not stored as-is: every such client shares the key `unknown`. Stored as-is, a 100-character fake header would break the database's 64-character limit and crash the request, and each made-up value would get its own fresh rate limit. Like a cloakroom that only accepts its own numbered tickets, not notes written by the customer.
+  **Seen in:** `client_key` in `ratelimit.py`.
+
 ## Protecting admin routes
 
 How a request to an admin route is checked:
