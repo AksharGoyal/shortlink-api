@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Short links answer `HEAD` requests (they returned `405`), so link checkers and link previews see them as working.
+
 ## [0.8.0] - 2026-12-14
 
 ### Changed

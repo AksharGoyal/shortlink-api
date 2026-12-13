@@ -362,3 +362,23 @@ def test_crash_is_a_problem_without_internals(monkeypatch):
     body = assert_problem(response, 500, "Internal Server Error")
     assert "secret" not in response.text
     assert "detail" not in body
+
+
+def test_short_link_answers_head(client, make_link):
+    code = make_link("https://example.com")["code"]
+    response = client.head(f"/{code}", follow_redirects=False)
+    assert response.status_code == 302
+    assert response.headers["location"] == "https://example.com/"
+
+
+def test_head_on_expired_and_unknown_links(client):
+    freeze_time(T0)
+    code = post_link(client).json()["code"]
+    freeze_time(T0 + timedelta(days=7))
+    assert client.head(f"/{code}", follow_redirects=False).status_code == 410
+    assert client.head("/zzzzzz", follow_redirects=False).status_code == 404
+
+
+def test_head_is_not_in_the_docs(client):
+    paths = client.get("/openapi.json").json()["paths"]
+    assert set(paths["/{code}"]) == {"get"}
