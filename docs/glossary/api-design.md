@@ -35,7 +35,7 @@ How the endpoints are shaped: URLs, methods, validation, status codes and list r
   **Seen in:** `/{code}` and `/links/{code}` living side by side in `main.py`.
 
 - **Reserved words** — paths the app needs for itself (`health`, `links`, `docs`, `redoc`, `openapi.json`) that a short code must never take. A random 6-character code could come out as `health` and be unreachable forever. Only `health` can collide at today's length, but the set lists them all so changing `CODE_LENGTH` can't quietly open a hole.
-  **Seen in:** `RESERVED_CODES` in `main.py`; `create_link` regenerates any code that is reserved or already taken.
+  **Seen in:** `RESERVED_CODES` in `codes.py`; `create_link` regenerates any code that is reserved or already taken.
 
 ## Validation and the published contract
 

@@ -61,7 +61,7 @@ How a request to an admin route is checked:
   ```
 
   Compare bytes (`.encode()`): on `str`, `compare_digest` accepts only ASCII and raises `TypeError` otherwise, so a header with an accented character would give `500` instead of `401`.
-  **Seen in:** `require_admin` in `main.py`.
+  **Seen in:** `require_admin` in `auth.py`.
 
 - **Key rotation** — replacing a secret with a new one. A lost key is not recovered, it is rotated, because good secret stores never show a saved value again.
   1. Generate a new key: `uv run python -c "import secrets; print(secrets.token_urlsafe(32))"`.

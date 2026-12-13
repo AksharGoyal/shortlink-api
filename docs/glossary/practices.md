@@ -35,7 +35,7 @@ Habits and design principles for keeping changes small, clear, safe and reviewab
   **Seen in:** shortlink-api, a single FastAPI app on FastAPI Cloud.
 
 - **Modular monolith** — still one deployable program, but split *inside* into modules that each own one job and talk through small interfaces. "Monolithic" is a problem when everything lives in one tangled file, not when everything ships together. Split a module out when a file mixes jobs that change for different reasons, or when you scroll to find things.
-  **Seen in:** `repository.py` (storage) and `ratelimit.py` (client keys) beside `main.py` (routes, startup, admin auth).
+  **Seen in:** `main.py` (routes and startup) beside `repository.py` (storage), `ratelimit.py` (rate limiting), `auth.py` (admin key) and `codes.py` (short codes).
 
 ## Pull requests and git
 

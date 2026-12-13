@@ -1,17 +1,16 @@
 import os
-import secrets
-import string
 from collections.abc import AsyncGenerator, Iterator
 from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Request, Security
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import RedirectResponse
-from fastapi.security import APIKeyHeader
 from psycopg_pool import ConnectionPool
 from pydantic import BaseModel, HttpUrl, UrlConstraints
 
+from shortlink_api.auth import require_admin
+from shortlink_api.codes import MAX_ATTEMPTS, RESERVED_CODES, generate_code
 from shortlink_api.ratelimit import (
     LIMIT,
     client_key,
@@ -53,12 +52,6 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
 
 app = FastAPI(lifespan=lifespan)
 
-ALPHABET = string.ascii_letters + string.digits
-CODE_LENGTH = 6
-MAX_ATTEMPTS = 10
-RESERVED_CODES = {"health", "links", "docs", "redoc", "openapi.json"}
-
-
 _memory_repo = InMemoryLinkRepository()
 
 
@@ -72,19 +65,6 @@ def get_repo(request: Request) -> Iterator[LinkRepository]:
 
 
 Repo = Annotated[LinkRepository, Depends(get_repo, scope="function")]
-
-
-api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
-
-
-def require_admin(key: Annotated[str | None, Security(api_key_header)]) -> None:
-    expected = os.environ.get("ADMIN_API_KEY")
-    if (
-        not expected
-        or key is None
-        or not secrets.compare_digest(key.encode(), expected.encode())
-    ):  # refuse: no expected key, no key sent, or not equal (constant time)
-        raise HTTPException(status_code=401, detail="Invalid or missing API key")
 
 
 def rate_limit(
@@ -108,10 +88,6 @@ def health_check() -> dict[str, str]:
 @app.get("/", include_in_schema=False)
 def root() -> RedirectResponse:
     return RedirectResponse(url="/docs")
-
-
-def generate_code() -> str:
-    return "".join(secrets.choice(ALPHABET) for _ in range(CODE_LENGTH))
 
 
 @app.post("/links", status_code=201, dependencies=[Depends(rate_limit)])
