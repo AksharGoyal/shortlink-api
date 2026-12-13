@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Re-running a deploy, for example to roll back to an earlier tag, no longer fails because its GitHub release already exists.
+- CI saves its dependency cache only from `main`; pull requests reuse it without uploading their own.
+
 ## [0.8.1] - 2026-12-14
 
 ### Fixed

@@ -81,6 +81,12 @@ The checks every change goes through, how the workflows run them, and the rules 
 - **Duplicated facts in config** — the `3.13` in `.python-version`, which CI reads, repeats the floor from `requires-python`. Bump one without the other and CI fails loudly (`uv sync --locked` refuses an unsupported Python), which is safe but still two places to edit. Options: change both in the same PR, or derive one from the other in a workflow step.
   **Seen in:** `.python-version` and `pyproject.toml`.
 
+- **Dependency cache** — CI keeps the downloaded packages between runs, so it doesn't fetch them from the internet every time. Only runs on `main` save it; pull requests reuse main's copy without uploading their own, which once took 104 seconds for a 7-second lint. Like a shared pantry that only the head chef restocks.
+  **Seen in:** `save-cache: ${{ github.ref == 'refs/heads/main' }}` in `lint.yml` and `test.yml`.
+
+- **Re-runnable jobs** — a job should give the same result when run twice, so a retry or a rollback doesn't fail just because the first run already did its work. The release job checks whether the release exists before creating it. The same idea as idempotency in the API.
+  **Seen in:** the release job in `deploy.yml`.
+
 ## Checks on your machine
 
 - **Pre-commit hook** — a check that runs on your machine every time you `git commit`, so a formatting slip is fixed before it ever reaches CI ("shift left"). It is a convenience, not a gate: it only runs where someone installed it, and `--no-verify` skips it. A `repo: local` hook runs `uv run ruff`, so it uses the same ruff version as `uv.lock` and CI.
