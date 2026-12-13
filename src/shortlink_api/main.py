@@ -176,6 +176,7 @@ app.include_router(v1)  # after the routes above: it copies them, later ones are
 
 
 @app.get("/{code}")
+@app.head("/{code}", include_in_schema=False)
 def redirect(code: str, repo: Repo, now: Now) -> RedirectResponse:
     link = repo.get(code)
     if link is None:
