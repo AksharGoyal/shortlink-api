@@ -22,6 +22,9 @@ How the app goes from a laptop to a public URL: the hosting platform, secrets, a
 - **Database region next to the app** — put the database in the same cloud region as the app, not near the users. A visitor's request crosses the distance once, but the app talks to the database several times per request, so a far database multiplies the delay.
   **Seen in:** Neon's `us-east-1` region, chosen to match where the app runs.
 
+- **Continuous deployment (CD)** — a release triggers the deploy automatically, so production is updated the same way every time, without someone remembering the steps and their order. CI checks a change; CD ships it. Like a checklist built into the machine, instead of on a sticky note.
+  **Seen in:** `deploy.yml` running migrate → deploy → check when a `v*` tag is pushed.
+
 ## Settings and secrets
 
 - **Environment variable vs secret** — both reach the app as environment variables. A secret is also encrypted at rest and hidden after you save it, so nobody can read it back from the dashboard. Mark passwords and connection strings as secrets when you create them; FastAPI Cloud, for one, cannot turn a plain variable into a secret later.
@@ -38,6 +41,12 @@ How the app goes from a laptop to a public URL: the hosting platform, secrets, a
 
 - **Configure before the first deploy** — set required settings (secrets, URLs) before the code first runs in production, so it never starts in a half-configured state. Create the app in the dashboard, add the secrets, then deploy and link to that app.
   **Seen in:** adding `DATABASE_URL` in FastAPI Cloud before the first `fastapi deploy`. The app now refuses to start without it, so a missing secret shows up as a failed deploy instead of a silent fallback.
+
+- **Deploy token** — a key that can do one thing: deploy one app. CI uses it instead of your personal login, which could do anything your account can. If it leaks, the damage is limited and it expires on its own. Like a valet key that starts the car but won't open the boot.
+  **Seen in:** `FASTAPI_CLOUD_TOKEN`, created with `fastapi cloud tokens create`.
+
+- **GitHub environment** — a named place, such as `production`, that holds secrets and rules for jobs that deploy there. Only a job that names the environment can read its secrets, so the test workflow, or a pull request from someone else, can't. Like a locked room that only people on one list can enter, rather than keys left on the front desk.
+  **Seen in:** `environment: production` in `deploy.yml`.
 
 ## Shipping safely
 

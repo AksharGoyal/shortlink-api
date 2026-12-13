@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - `/health` reports the running version, `{"status": "ok", "version": "..."}`, read from the installed package. The interactive docs show it too.
+- Pushing a version tag deploys to production: a GitHub Actions workflow checks that the tag is on `main` and matches `pyproject.toml`, runs the migrations, deploys, and waits until `/health` reports the new version.
 
 ### Fixed
 
