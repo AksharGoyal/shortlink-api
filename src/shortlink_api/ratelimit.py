@@ -14,7 +14,7 @@ def client_key(request: Request) -> str:
     try:
         ip = ipaddress.ip_address(raw)
     except ValueError:
-        return raw
+        return "unknown"
     if ip.version == 6:
         return str(ipaddress.ip_network(f"{ip}/64", strict=False))
     return str(ip)

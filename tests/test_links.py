@@ -382,3 +382,15 @@ def test_head_on_expired_and_unknown_links(client):
 def test_head_is_not_in_the_docs(client):
     paths = client.get("/openapi.json").json()["paths"]
     assert set(paths["/{code}"]) == {"get"}
+
+
+@pytest.mark.parametrize(
+    "path", ["/favicon.ico", "/wp-admin", "/abc12", "/abc1234", "/abc-12"]
+)
+def test_impossible_codes_are_404_without_a_lookup(client, monkeypatch, path):
+    repo = app.dependency_overrides[get_repo]()
+    looked_up = []
+    monkeypatch.setattr(repo, "get", looked_up.append)
+    response = client.get(path, follow_redirects=False)
+    assert_problem(response, 404, "Not Found", "Link not found")
+    assert looked_up == []

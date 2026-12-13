@@ -14,7 +14,12 @@ from pydantic import BaseModel, Field, HttpUrl, UrlConstraints
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from shortlink_api.auth import require_admin
-from shortlink_api.codes import MAX_ATTEMPTS, RESERVED_CODES, generate_code
+from shortlink_api.codes import (
+    MAX_ATTEMPTS,
+    RESERVED_CODES,
+    generate_code,
+    is_valid_code,
+)
 from shortlink_api.ratelimit import (
     LIMIT,
     client_key,
@@ -178,7 +183,7 @@ app.include_router(v1)  # after the routes above: it copies them, later ones are
 @app.get("/{code}")
 @app.head("/{code}", include_in_schema=False)
 def redirect(code: str, repo: Repo, now: Now) -> RedirectResponse:
-    link = repo.get(code)
+    link = repo.get(code) if is_valid_code(code) else None
     if link is None:
         raise HTTPException(status_code=404, detail="Link not found")
     if link.expires_at <= now:
