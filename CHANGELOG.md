@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The Deploy workflow installs only the app's own dependencies, not the development tools, and creates the GitHub release itself once the new version is live.
+
 ## [0.7.0] - 2026-12-13
 
 ### Added

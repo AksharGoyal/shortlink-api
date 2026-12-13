@@ -112,6 +112,9 @@ Production runs on FastAPI Cloud with Neon Postgres. Releasing deploys it: pushi
 2. runs the migrations on Neon (`alembic upgrade head`),
 3. deploys with `fastapi deploy`,
 4. waits until `/health` reports the new version, and fails if it doesn't within 3 minutes.
+5. creates the GitHub release, using the tag's message as the release notes.
+
+So write the release notes into the tag: sign it with the CHANGELOG section as its message (`git tag -s vX.Y.Z --cleanup=verbatim -F notes.md`).
 
 Migrations always come before the deploy, and each one must keep the code that's already running working, because the old version serves requests until the new one is live.
 
