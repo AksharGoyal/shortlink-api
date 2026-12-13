@@ -106,23 +106,29 @@ Migrations connect through `MIGRATION_DATABASE_URL`, separate from the app's `DA
 
 ## Deploying
 
-Production runs on FastAPI Cloud with Neon Postgres. After a pull request is merged:
+Production runs on FastAPI Cloud with Neon Postgres. Releasing deploys it: pushing a version tag such as `v0.7.0` runs the [Deploy workflow](.github/workflows/deploy.yml), which
 
-1. **Migrate**, if the release adds a migration. Use the database's *direct* connection string (not the pooled one) for the `shortlink_migrator` role. `read -s` keeps it off the screen and out of your shell history:
-
-   ```bash
-   read -s M && MIGRATION_DATABASE_URL="$M" uv run alembic upgrade head; unset M
-   ```
-
-2. **Deploy** from an up-to-date `main`:
-
-   ```bash
-   git switch main && git pull && uv run fastapi deploy
-   ```
-
-3. **Check** that the new version is live: `curl -s https://shortlink-api.fastapicloud.dev/health` returns `{"status":"ok","version":"..."}` with the version just released. During a rollout the old version may answer for a minute or two.
+1. checks that the tagged commit is on `main`, so only reviewed code that passed CI is deployed, and that the tag matches the version in `pyproject.toml`,
+2. runs the migrations on Neon (`alembic upgrade head`),
+3. deploys with `fastapi deploy`,
+4. waits until `/health` reports the new version, and fails if it doesn't within 3 minutes.
 
 Migrations always come before the deploy, and each one must keep the code that's already running working, because the old version serves requests until the new one is live.
+
+The workflow reads its settings from the `production` environment in the repository's GitHub settings, so no other workflow can see them:
+
+| Name | Kind | What it is |
+|---|---|---|
+| `MIGRATION_DATABASE_URL` | secret | Neon's *direct* connection string (not the pooled one) for the `shortlink_migrator` role |
+| `FASTAPI_CLOUD_TOKEN` | secret | a deploy token for this app, from `fastapi cloud tokens create`; it expires after a year |
+| `FASTAPI_CLOUD_APP_ID` | variable | the app's ID on FastAPI Cloud |
+
+To deploy by hand instead, for example if the workflow is down, run the same steps from an up-to-date `main`. `read -s` keeps the connection string off the screen and out of your shell history:
+
+```bash
+read -s M && MIGRATION_DATABASE_URL="$M" uv run alembic upgrade head; unset M
+uv run fastapi deploy
+```
 
 ## Glossary
 

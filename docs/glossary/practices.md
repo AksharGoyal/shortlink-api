@@ -91,6 +91,9 @@ Habits and design principles for keeping changes small, clear, safe and reviewab
 
   **Seen in:** the checklist before tagging `v0.1.0`.
 
+- **Trunk-based development vs release branches** — two ways to release. *Trunk-based*: everything merges into `main`, and a release is a tag on `main`; it fits when only one version is ever live, like a web service. *Release branches* (`release/1.4`): cut a branch at release time and put only fixes on it; it fits when several versions are live at once, like Python 3.12 and 3.13 both getting bug fixes. Like a restaurant with one menu versus a publisher still reprinting corrected copies of last year's edition.
+  **Seen in:** `deploy.yml` refusing tags whose commit isn't on `main`.
+
 ## Interfaces and types
 
 How storage is swapped without touching the routes:

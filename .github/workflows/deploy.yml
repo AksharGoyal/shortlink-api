@@ -1,0 +1,72 @@
+name: Deploy
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: production
+      url: https://shortlink-api.fastapicloud.dev
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check the tag is on main
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "Tag $GITHUB_REF_NAME points to a commit that is not on main"
+            exit 1
+          fi
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Check the tag matches pyproject.toml
+        run: |
+          expected="${GITHUB_REF_NAME#v}"
+          actual=$(uv run python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
+          if [ "$expected" != "$actual" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match pyproject.toml version $actual"
+            exit 1
+          fi
+
+      - name: Migrate
+        run: uv run alembic upgrade head
+        env:
+          MIGRATION_DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
+
+      - name: Deploy
+        run: uv run fastapi deploy
+        env:
+          FASTAPI_CLOUD_TOKEN: ${{ secrets.FASTAPI_CLOUD_TOKEN }}
+          FASTAPI_CLOUD_APP_ID: ${{ vars.FASTAPI_CLOUD_APP_ID }}
+
+      - name: Wait for the new version to be live
+        run: |
+          expected="${GITHUB_REF_NAME#v}"
+          for _ in $(seq 18); do
+            live=$(curl -fsS https://shortlink-api.fastapicloud.dev/health | jq -r .version || true)
+            echo "live version: $live"
+            if [ "$live" = "$expected" ]; then
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "Version $expected was not live after 3 minutes"
+          exit 1
