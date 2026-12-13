@@ -31,7 +31,7 @@ def client(monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
 @pytest.fixture
 def make_link(client: TestClient) -> Callable[[str], dict[str, str]]:
     def _make_link(url: str = "https://example.com") -> dict[str, str]:
-        response = client.post("/links", json={"url": url})
+        response = client.post("/v1/links", json={"url": url})
         assert response.status_code == 201
         return response.json()
 

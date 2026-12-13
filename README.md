@@ -12,7 +12,7 @@ A small URL shortener API built with FastAPI. It is a learning project that grow
 
 ## Status
 
-Version `0.7.0`, live at https://shortlink-api.fastapicloud.dev (interactive docs at [`/docs`](https://shortlink-api.fastapicloud.dev/docs)). Links are stored in Postgres when `DATABASE_URL` is set (see [Database](#database)). Without it, the app refuses to start, unless you set `STORAGE=memory` to keep links **in memory** for local development (they are lost whenever the server restarts). Versioned routes (`/v1`) are planned but not built yet. See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
+Version `0.7.0`, live at https://shortlink-api.fastapicloud.dev (interactive docs at [`/docs`](https://shortlink-api.fastapicloud.dev/docs)). Links are stored in Postgres when `DATABASE_URL` is set (see [Database](#database)). Without it, the app refuses to start, unless you set `STORAGE=memory` to keep links **in memory** for local development (they are lost whenever the server restarts). The API lives under `/v1`; short links, `/health` and the docs stay at the root. See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
 
 ## Quickstart
 
@@ -32,16 +32,16 @@ The API answers at `http://127.0.0.1:8000`, and interactive docs are at `http://
 | Method | Path | Does | Success |
 |---|---|---|---|
 | `GET`, `HEAD` | `/health` | Reports that the service is up, and which version is running | `200` |
-| `POST` | `/links` | Creates a short link from `{"url": "...", "expires_in_days": 7}` (`http` or `https`, at most 2048 characters; expiry optional, 1–365 days, default 7) | `201` |
-| `GET` | `/links` | **Admin.** Lists links, paginated with `limit` (1–100, default 20) and `offset` | `200` |
-| `DELETE` | `/links/{code}` | **Admin.** Deletes a link | `204` |
+| `POST` | `/v1/links` | Creates a short link from `{"url": "...", "expires_in_days": 7}` (`http` or `https`, at most 2048 characters; expiry optional, 1–365 days, default 7) | `201` |
+| `GET` | `/v1/links` | **Admin.** Lists links, paginated with `limit` (1–100, default 20) and `offset` | `200` |
+| `DELETE` | `/v1/links/{code}` | **Admin.** Deletes a link | `204` |
 | `GET` | `/{code}` | Redirects to the original URL, until the link expires | `302` |
 
-Invalid input returns `422`. An unknown code returns `404` with `{"detail": "Link not found"}`. In the unlikely case that no free code is found, `POST /links` returns `503`. Posting the same URL twice creates two separate links, each with its own code.
+Invalid input returns `422`. An unknown code returns `404` with `{"detail": "Link not found"}`. In the unlikely case that no free code is found, `POST /v1/links` returns `503`. Posting the same URL twice creates two separate links, each with its own code.
 
 Every link expires, 7 days after it's created unless you set `expires_in_days`. Following an expired link returns `410` with `{"detail": "Link expired"}`. Expired links are kept for 30 more days, then deleted; after that their code returns `404` and may be given to a new link. The clean-up runs whenever a link is created, so no scheduled job is needed.
 
-`POST /links` is rate limited to 10 requests per minute per client. The 11th request in the same minute returns `429` with a `Retry-After` header giving the seconds until the next minute. Clients are told apart by the `CF-Connecting-IP` header that Cloudflare sets, not by `X-Forwarded-For`, which clients can fake; IPv6 clients are counted per `/64` block. Counts are kept in the `rate_limits` table, and each request deletes the counts of past minutes. Following links and the admin routes are not limited.
+`POST /v1/links` is rate limited to 10 requests per minute per client. The 11th request in the same minute returns `429` with a `Retry-After` header giving the seconds until the next minute. Clients are told apart by the `CF-Connecting-IP` header that Cloudflare sets, not by `X-Forwarded-For`, which clients can fake; IPv6 clients are counted per `/64` block. Counts are kept in the `rate_limits` table, and each request deletes the counts of past minutes. Following links and the admin routes are not limited.
 
 Admin routes need an `X-API-Key` header that matches the server's `ADMIN_API_KEY` environment variable. A missing or wrong key returns `401`, and so does every request when `ADMIN_API_KEY` is not set. Generate a key with `uv run python -c "import secrets; print(secrets.token_urlsafe(32))"`.
 
@@ -50,7 +50,7 @@ Admin routes need an `X-API-Key` header that matches the server's `ADMIN_API_KEY
 Create a link:
 
 ```bash
-curl -X POST http://127.0.0.1:8000/links \
+curl -X POST http://127.0.0.1:8000/v1/links \
   -H "content-type: application/json" \
   -d '{"url": "https://example.com"}'
 ```
