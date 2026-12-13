@@ -12,7 +12,7 @@ A small URL shortener API built with FastAPI. It is a learning project that grow
 
 ## Status
 
-Version `0.8.0`, live at https://shortlink-api.fastapicloud.dev (interactive docs at [`/docs`](https://shortlink-api.fastapicloud.dev/docs)). Links are stored in Postgres when `DATABASE_URL` is set (see [Database](#database)). Without it, the app refuses to start, unless you set `STORAGE=memory` to keep links **in memory** for local development (they are lost whenever the server restarts). The API lives under `/v1`; short links, `/health` and the docs stay at the root. See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
+Version `0.8.1`, live at https://shortlink-api.fastapicloud.dev (interactive docs at [`/docs`](https://shortlink-api.fastapicloud.dev/docs)). Links are stored in Postgres when `DATABASE_URL` is set (see [Database](#database)). Without it, the app refuses to start, unless you set `STORAGE=memory` to keep links **in memory** for local development (they are lost whenever the server restarts). The API lives under `/v1`; short links, `/health` and the docs stay at the root. See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
 
 ## Quickstart
 
