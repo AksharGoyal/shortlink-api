@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Links expire. `POST /links` accepts an optional `expires_in_days` (1–365, default 7) and returns the link's `expires_at`. Following an expired link returns `410 Gone`. Expired links are deleted 30 days after they expire; their code then returns `404` and can be given out again.
+- A migration adds the `expires_at` column to `links`, with an index for the clean-up. Run `alembic upgrade head` before deploying.
+- `/health` answers `HEAD` requests as well as `GET`.
+
+### Changed
+
+- **Existing links now expire.** The migration gives every link that already exists an expiry 7 days after the migration runs. Recreate any link you need to keep for longer.
+
 ## [0.5.0] - 2026-12-13
 
 ### Added

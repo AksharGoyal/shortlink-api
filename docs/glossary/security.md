@@ -28,6 +28,14 @@ Attacks a link shortener invites, and the GitHub features that guard the repo.
 - **IPv6 `/64` per household** — an internet provider usually gives each home or phone a whole block of IPv6 addresses (a `/64`: the first half of the address is fixed, the second half is free). A script can switch to a new address inside its block for free, so per-address limits count IPv6 clients by their `/64` block; IPv4 clients are counted per address. Like a block of flats: limit the building, not each door number.
   **Seen in:** the rate limiter's client key, using Python's `ipaddress.ip_network(f"{ip}/64", strict=False)`.
 
+- **Pasting secrets with `read -s`** — `read -s M` waits for you to paste something, without showing it on screen, and stores it in the variable `M`. The command that uses `"$M"` never contains the secret itself, so it isn't saved in your shell history or seen over your shoulder; `unset M` forgets it afterwards. Like typing a PIN at a covered keypad, then clearing it from the machine.
+
+  ```bash
+  read -s M && MIGRATION_DATABASE_URL="$M" uv run alembic upgrade head; unset M
+  ```
+
+  **Seen in:** migrating Neon with the `shortlink_migrator` connection string from the password manager.
+
 ## Protecting admin routes
 
 How a request to an admin route is checked:

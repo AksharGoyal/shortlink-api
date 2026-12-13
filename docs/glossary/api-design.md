@@ -88,6 +88,12 @@ Which code a request gets, roughly in the order the app decides:
 - **`405 Method Not Allowed`** — the path matches a route, but not for this method. Once `DELETE /links/{code}` exists, `GET /links/aB3x9Q` answers `405` (with an `Allow: DELETE` header), not `404`.
   **Seen in:** `curl -i localhost:8000/links/aB3x9Q`.
 
+- **`410 Gone`** — "this existed, but it's gone for good". Different from `404`, which says "never heard of it". A library telling you "that book was withdrawn" instead of "we never had it": the reader knows not to keep looking. Once the expired row is deleted, the server no longer remembers it, and the answer falls back to `404`.
+  **Seen in:** `GET /{code}` for a link past its `expires_at` (0.6.0).
+
+- **Grace period** — keeping something for a while after it stops working, before deleting it for good. Expired links stay in the table for 30 days, so visitors get a clear `410` instead of a confusing `404`. Like a shop that keeps a "we've moved" sign on the door for a month before taking it down.
+  **Seen in:** `PURGE_AFTER = timedelta(days=30)` and `repo.purge_expired(now - PURGE_AFTER)` in `create_link`.
+
 - **`5xx` means the server failed** — `500 Internal Server Error` is the generic "something broke on our side"; `503 Service Unavailable` adds "temporarily, try again". When the server can't find a free code after its retries, that's not the client's fault, so it's a `503`, not a `400` or `422`.
   **Seen in:** `create_link` running out of attempts.
 

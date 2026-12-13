@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -222,3 +222,56 @@ def test_rate_limit_purges_old_windows(client):
     freeze_time(T1)
     post_link(client)
     assert repo.purge_rate_limits(window_start(T1)) == 0
+
+
+def test_create_link_expires_in_7_days_by_default(client):
+    freeze_time(T0)
+    assert (
+        post_link(client).json()["expires_at"] == (T0 + timedelta(days=7)).isoformat()
+    )
+
+
+def test_create_link_accepts_expires_in_days(client):
+    freeze_time(T0)
+    response = client.post(
+        "/links", json={"url": "https://example.com", "expires_in_days": 30}
+    )
+    assert response.json()["expires_at"] == (T0 + timedelta(days=30)).isoformat()
+
+
+@pytest.mark.parametrize("days", [0, 366, -1])
+def test_create_link_rejects_out_of_range_expiry(client, days):
+    response = client.post(
+        "/links", json={"url": "https://example.com", "expires_in_days": days}
+    )
+    assert response.status_code == 422
+
+
+def test_link_works_until_it_expires(client):
+    freeze_time(T0)
+    code = post_link(client).json()["code"]
+    freeze_time(T0 + timedelta(days=7) - timedelta(seconds=1))
+    assert client.get(f"/{code}", follow_redirects=False).status_code == 302
+
+
+def test_expired_link_returns_410(client):
+    freeze_time(T0)
+    code = post_link(client).json()["code"]
+    freeze_time(T0 + timedelta(days=7))
+    assert client.get(f"/{code}", follow_redirects=False).status_code == 410
+
+
+def test_expired_link_is_kept_for_30_days(client):
+    freeze_time(T0)
+    code = post_link(client).json()["code"]
+    freeze_time(T0 + timedelta(days=7 + 30))
+    post_link(client, ip="203.0.113.9")
+    assert client.get(f"/{code}", follow_redirects=False).status_code == 410
+
+
+def test_expired_links_are_purged_after_30_days(client):
+    freeze_time(T0)
+    code = post_link(client).json()["code"]
+    freeze_time(T0 + timedelta(days=7 + 30, seconds=1))
+    post_link(client, ip="203.0.113.9")
+    assert client.get(f"/{code}", follow_redirects=False).status_code == 404
