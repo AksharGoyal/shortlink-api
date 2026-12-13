@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-14
+
 ### Changed
 
 - **Breaking:** every error response uses Problem Details (RFC 9457): `{"type", "title", "status", "detail"}` with `content-type: application/problem+json`, instead of `{"detail": ...}`. Validation errors (`422`) list the invalid fields in `errors`. Unexpected server errors return a `500` in the same format, without internal details. Headers such as `Retry-After` are kept.
@@ -107,7 +109,8 @@ First release: create, follow, list and delete short links.
 - A generated code could match a reserved path such as `health`, which would make that link unreachable.
 - There is no authentication or rate limiting: anyone who can reach the API can create and delete links.
 
-[Unreleased]: https://github.com/AksharGoyal/shortlink-api/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/AksharGoyal/shortlink-api/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/AksharGoyal/shortlink-api/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/AksharGoyal/shortlink-api/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/AksharGoyal/shortlink-api/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/AksharGoyal/shortlink-api/compare/v0.4.0...v0.5.0
