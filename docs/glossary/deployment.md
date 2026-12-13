@@ -67,6 +67,15 @@ How the app goes from a laptop to a public URL: the hosting platform, secrets, a
 - **Migrate before you deploy** — run the database migrations first, then release the code that uses them. New code that reads a column that doesn't exist yet fails on every request; old code keeps working against a schema with an extra column. So each schema change must be safe for the code already running. The full order is **merge, then migrate, then deploy**: merging first means the migration has passed review and CI before it touches real data.
   **Seen in:** running `alembic upgrade head` on Neon as `shortlink_migrator` before the app's first deploy.
 
+- **Rollback (code back, schema forward)** — undoing a bad release by deploying the previous version's code again, while leaving the database as it is. It's safe because every migration keeps older code working; downgrading the schema instead would drop columns and the data in them. Often better still is fixing forward: revert the change and release a new patch version. Like reinstalling last month's version of an app but keeping your documents, even the ones saved in the newer format.
+
+  ```bash
+  git switch --detach v0.8.0 && uv run fastapi deploy   # code back; no alembic downgrade
+  ```
+
+  Re-running one job in GitHub also re-runs the jobs that depend on it, and a re-run uses the workflow file *from that tag*; for tags before 0.8.2 the release job then fails with "already exists", so judge a rollback by the `deploy` job and `/health`, not the run's overall colour.
+  **Seen in:** rolling production back from 0.8.1 to 0.8.0 by re-running the `v0.8.0` Deploy, then forward again with 0.8.2.
+
 - **Never edit a migration that has already run** — once a database has run a migration, Alembic records it as done and won't run it again, even if the file changes. Editing it afterwards makes the file lie about what that database looks like, and other databases that run the new version end up different. Fix mistakes with a *new* migration instead. Like a bank statement: you don't rewrite last month's, you add a correcting entry to this month's.
   **Seen in:** the `expires_at` migration, applied to Neon before its pull request was merged, so it was frozen from then on.
 

@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.2] - 2026-12-14
+
+### Fixed
+
+- A client address that isn't a valid IP no longer causes a `500` when links are stored in Postgres; all such clients share one rate limit.
+- Paths that can't be a short code (such as `/favicon.ico`) return `404` without a database lookup.
+
 ### Changed
 
 - Re-running a deploy, for example to roll back to an earlier tag, no longer fails because its GitHub release already exists.
@@ -120,7 +127,8 @@ First release: create, follow, list and delete short links.
 - A generated code could match a reserved path such as `health`, which would make that link unreachable.
 - There is no authentication or rate limiting: anyone who can reach the API can create and delete links.
 
-[Unreleased]: https://github.com/AksharGoyal/shortlink-api/compare/v0.8.1...HEAD
+[Unreleased]: https://github.com/AksharGoyal/shortlink-api/compare/v0.8.2...HEAD
+[0.8.2]: https://github.com/AksharGoyal/shortlink-api/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/AksharGoyal/shortlink-api/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/AksharGoyal/shortlink-api/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/AksharGoyal/shortlink-api/compare/v0.6.0...v0.7.0
