@@ -87,19 +87,18 @@ CI runs the same checks on every pull request, in two workflows (`Lint` and `Tes
 
 ## Database
 
-When `DATABASE_URL` is set, the app stores links in Postgres and they survive restarts. Without it, the app only starts with `STORAGE=memory`, which keeps links in memory until the server stops. Postgres runs in Docker:
+When `DATABASE_URL` is set, the app stores links in Postgres and they survive restarts. Without it, the app only starts with `STORAGE=memory`, which keeps links in memory until the server stops. Production uses Postgres; locally, Postgres in Docker is only for the tests and for trying migrations:
 
 ```bash
-docker compose up -d                                          # start Postgres on localhost:5433
-cp .env.example .env                                          # local connection settings
-uv run --env-file .env alembic upgrade head                   # create the tables in the dev database
-uv run --env-file .env fastapi dev src/shortlink_api/main.py  # run the app against Postgres
-uv run --env-file .env pytest                                 # run all tests, Postgres included
+docker compose up -d                                 # start Postgres on localhost:5433
+cp .env.example .env                                 # local connection settings
+uv run --env-file .env alembic upgrade head          # try migrations on the test database
+uv run --env-file .env pytest                        # run all tests, Postgres included
 ```
 
-Without `--env-file .env`, the Postgres tests are skipped locally. CI always runs them.
+Without `--env-file .env`, the Postgres tests are skipped locally. CI always runs them. The tests undo their changes, so the test database stays empty between runs.
 
-On its first start, Postgres runs the scripts in `db/init/`: they create the `shortlink_migrator` and `shortlink_app` roles and the `shortlink_test` database. They run only on an empty volume. After changing them, recreate the volume with `docker compose down -v` (this deletes your local data).
+On its first start, Postgres creates the `shortlink_test` database and runs the scripts in `db/init/`, which create the `shortlink_migrator` and `shortlink_app` roles. They run only on an empty volume. After changing them, recreate the volume with `docker compose down -v` (this deletes your local data).
 
 Migrations connect through `MIGRATION_DATABASE_URL`, separate from the app's `DATABASE_URL`, so they can run as the role that owns the tables. Migrations grant `shortlink_app` only what it uses: `SELECT`, `INSERT` and `DELETE` on `links`, and `SELECT`, `INSERT`, `UPDATE` and `DELETE` on `rate_limits`.
 

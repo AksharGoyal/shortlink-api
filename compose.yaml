@@ -4,7 +4,7 @@ services:
     environment:
       POSTGRES_USER: shortlink
       POSTGRES_PASSWORD: shortlink   # local-only dev password, not a secret
-      POSTGRES_DB: shortlink
+      POSTGRES_DB: shortlink_test
     ports:
       - "127.0.0.1:5433:5432"
     volumes:

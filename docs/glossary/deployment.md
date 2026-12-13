@@ -44,8 +44,28 @@ How the app goes from a laptop to a public URL: the hosting platform, secrets, a
 - **Deploy from `main`** — ship only commits that went through review and CI on the protected branch, so production always matches a known, checked version of the code. A deploy from a local branch ships whatever happens to be on your laptop.
   **Seen in:** merging each PR first, then running `fastapi deploy` from an up-to-date `main`.
 
+- **One database per job** — each database exists so that a mistake in one place can't damage another:
+
+  | Database | Where | Job | Can be wiped? |
+  |---|---|---|---|
+  | `shortlink_test` | local Docker | automated tests, which undo their changes; also for trying a migration before production | yes |
+  | CI's Postgres | GitHub Actions, created fresh each run | tests on a clean machine | thrown away every run |
+  | Neon | the cloud | real users' links | **never** |
+
+  Like a kitchen: a tasting station, an inspector's test kitchen, and the restaurant floor. Spoiling a dish at the first two costs nothing. Trying the app by hand needs no database at all: `STORAGE=memory` keeps links in memory.
+  **Seen in:** `TEST_DATABASE_URL` in the local env file; the `services: db` block in `test.yml`.
+
 - **Migrate before you deploy** — run the database migrations first, then release the code that uses them. New code that reads a column that doesn't exist yet fails on every request; old code keeps working against a schema with an extra column. So each schema change must be safe for the code already running.
   **Seen in:** running `alembic upgrade head` on Neon as `shortlink_migrator` before the app's first deploy.
+
+- **A new required column needs a default** — between running a migration and deploying new code, the *old* code is still serving requests. If the migration adds a `NOT NULL` column with no default, every insert from the old code fails, because it doesn't know the column exists. Give the column a `DEFAULT`, so old inserts get a sensible value, and fill existing rows in the same migration. Like adding a new required field to a paper form: until everyone has the new form, the office fills that box in for them.
+
+  ```sql
+  ALTER TABLE links ADD COLUMN expires_at timestamptz NOT NULL DEFAULT now() + interval '7 days';
+  ```
+
+  Postgres fills existing rows with the default too, so one statement covers old rows, old code and new code.
+  **Seen in:** the `expires_at` migration for link expiry (0.6.0).
 
 - **Push vs pull deploys** — in a *pull* (git integration) deploy, the platform watches the repository and deploys every push to `main` by itself. In a *push* deploy, your CI decides when to deploy and runs the deploy command with a token. Pull is simpler; push lets you put steps in front of the deploy, such as tests and migrations, so the order is guaranteed.
   **Seen in:** the planned `deploy.yml`, which runs `alembic upgrade head` and then `fastapi deploy`, instead of FastAPI Cloud deploying on every push.
