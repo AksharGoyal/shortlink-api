@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-13
+
 ### Added
 
 - `POST /links` is rate limited to 10 requests per minute per client, returning `429` with a `Retry-After` header when exceeded. Clients are identified by Cloudflare's `CF-Connecting-IP` header; IPv6 clients are counted per `/64` block.
@@ -76,7 +78,8 @@ First release: create, follow, list and delete short links.
 - A generated code could match a reserved path such as `health`, which would make that link unreachable.
 - There is no authentication or rate limiting: anyone who can reach the API can create and delete links.
 
-[Unreleased]: https://github.com/AksharGoyal/shortlink-api/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/AksharGoyal/shortlink-api/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/AksharGoyal/shortlink-api/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/AksharGoyal/shortlink-api/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/AksharGoyal/shortlink-api/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/AksharGoyal/shortlink-api/compare/v0.1.1...v0.2.0

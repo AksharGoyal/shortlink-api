@@ -57,6 +57,9 @@ Imagine a restaurant. Keep this picture in mind for the next four entries.
 - **Headers added by the platform** — each server in the chain adds its own headers. On shortlink-api: `server: cloudflare`, `cf-ray` (a request ID ending in the data-centre code, such as `BOM`) and `cf-cache-status: DYNAMIC` (passed through, not cached) come from the CDN; `x-envoy-upstream-service-time: 2` comes from Envoy and says your app took 2 ms. So in production `server` names the front door, not your code.
   **Seen in:** `curl -i https://shortlink-api.fastapicloud.dev/health`.
 
+- **`HEAD` requests and `405 Method Not Allowed`** — `HEAD` asks for a response's status and headers without the body: a cheap "are you there?". Uptime checkers and status badges often use it. A FastAPI route declared with `@app.get` answers only `GET`, so `HEAD /health` returns `405 Method Not Allowed` and the checker reports the service as down even though it is up. Either point the checker at a route that answers `HEAD`, or declare the route with `@app.api_route("/health", methods=["GET", "HEAD"])`. Like ringing a doorbell to check someone's home: a house that only answers knocks looks empty.
+  **Seen in:** the shields.io `api` badge reading "down" for `/health` (`curl -I` gave `405`) and "up" for `/docs`.
+
 - **`curl` flags for checking an API** — `curl URL` sends a `GET` and prints the body.
 
   | Flag | Does |
