@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-13
+
 ### Added
 
 - Links expire. `POST /links` accepts an optional `expires_in_days` (1–365, default 7) and returns the link's `expires_at`. Following an expired link returns `410 Gone`. Expired links are deleted 30 days after they expire; their code then returns `404` and can be given out again.
@@ -88,7 +90,8 @@ First release: create, follow, list and delete short links.
 - A generated code could match a reserved path such as `health`, which would make that link unreachable.
 - There is no authentication or rate limiting: anyone who can reach the API can create and delete links.
 
-[Unreleased]: https://github.com/AksharGoyal/shortlink-api/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/AksharGoyal/shortlink-api/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/AksharGoyal/shortlink-api/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/AksharGoyal/shortlink-api/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/AksharGoyal/shortlink-api/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/AksharGoyal/shortlink-api/compare/v0.2.0...v0.3.0

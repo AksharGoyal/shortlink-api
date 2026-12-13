@@ -5,14 +5,14 @@
 [![Python](https://img.shields.io/python/required-version-toml?tomlFilePath=https%3A%2F%2Fraw.githubusercontent.com%2FAksharGoyal%2Fshortlink-api%2Fmain%2Fpyproject.toml)](pyproject.toml)
 [![License: MIT](https://img.shields.io/github/license/AksharGoyal/shortlink-api)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/AksharGoyal/shortlink-api)](https://github.com/AksharGoyal/shortlink-api/releases)
-[![API](https://img.shields.io/website?url=https%3A%2F%2Fshortlink-api.fastapicloud.dev%2Fdocs&label=api)](https://shortlink-api.fastapicloud.dev/docs)
+[![API](https://img.shields.io/website?url=https%3A%2F%2Fshortlink-api.fastapicloud.dev%2Fhealth&label=api)](https://shortlink-api.fastapicloud.dev/docs)
 [![Project Status: Active](https://www.repostatus.org/badges/latest/active.svg)](https://www.repostatus.org/#active)
 
 A small URL shortener API built with FastAPI. It is a learning project that grows one feature at a time, covering REST design, validation, testing, CI and Postgres storage.
 
 ## Status
 
-Version `0.5.0`, live at https://shortlink-api.fastapicloud.dev (interactive docs at [`/docs`](https://shortlink-api.fastapicloud.dev/docs)). Links are stored in Postgres when `DATABASE_URL` is set (see [Database](#database)). Without it, the app refuses to start, unless you set `STORAGE=memory` to keep links **in memory** for local development (they are lost whenever the server restarts). Versioned routes (`/v1`) are planned but not built yet. See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
+Version `0.6.0`, live at https://shortlink-api.fastapicloud.dev (interactive docs at [`/docs`](https://shortlink-api.fastapicloud.dev/docs)). Links are stored in Postgres when `DATABASE_URL` is set (see [Database](#database)). Without it, the app refuses to start, unless you set `STORAGE=memory` to keep links **in memory** for local development (they are lost whenever the server restarts). Versioned routes (`/v1`) are planned but not built yet. See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
 
 ## Quickstart
 
