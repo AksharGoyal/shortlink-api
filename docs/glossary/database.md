@@ -106,12 +106,12 @@ Storing data in Postgres: tables and constraints, safe writes, migrations, roles
 
 ## Migrations
 
-- **Schema migration** — a numbered, version-controlled file that changes the database schema one step (create a table, add a column), with an `upgrade` and usually a `downgrade`. A migration tool records in the database which migrations have run (Alembic's `alembic_version` table) and applies only the new ones, in order, so every database — your laptop, CI, production — ends up with the same schema built from files in git, and existing data is changed in place instead of being dropped and recreated. Think of git for the schema: each migration is a commit, `alembic_version` is "which commit this database is on", and `upgrade head` is pulling the latest. Or a recipe card stapled to each change, so every kitchen can make the same dish. Without them, someone types `CREATE TABLE` by hand into each database, one gets forgotten, and the app breaks with `relation "rate_limits" does not exist` only in production.
+- **Schema migration** — a small, numbered file in git that changes the database's structure by one step, such as "create the `rate_limits` table" or "add a column". It has an `upgrade` and usually a `downgrade` to undo it. The migration tool remembers inside each database which steps have run (Alembic's `alembic_version` table) and applies only the missing ones, in order. That way every database (your laptop, CI, production) ends up with the same structure, and existing rows are kept instead of the table being dropped and rebuilt. Think of git for the database structure: each migration is a commit, and `alembic upgrade head` is pulling the latest. Without migrations, someone types `CREATE TABLE` by hand into each database, one gets forgotten, and the app fails with `relation "rate_limits" does not exist` only in production.
 
   | Database | Who runs the migrations |
   |---|---|
   | local Docker | you, `uv run alembic upgrade head` |
-  | CI's throwaway Postgres | the test fixture, `command.upgrade(..., "head")` |
+  | CI's throwaway Postgres | the test setup, automatically |
   | Neon (production) | you, before deploying the code that needs it |
 
   **Seen in:** `migrations/versions/` and `alembic upgrade head`, which connects through `MIGRATION_DATABASE_URL` (read in `migrations/env.py`).
@@ -142,8 +142,13 @@ Who may do what, in this project:
 - **Superuser** — a role that skips every permission check: it can read any database, drop anything and create other roles. The Docker image makes `POSTGRES_USER` a superuser. Use it only for setup, never as the app's login, because whoever holds its password holds the whole server.
   **Seen in:** `shortlink`, the role from `compose.yaml`, kept for admin work only.
 
-- **Roles and least privilege in Postgres** — give each kind of caller its own role with only what it needs: the app can `SELECT`, `INSERT` and `DELETE` on `links` but cannot `DROP` or `ALTER` it, the migration role owns the tables, and people get personal read-only logins. Only a table's owner (or a superuser) can drop it, so the app's role can't, even if it is compromised.
-  **Seen in:** `db/init/01-roles.sql` creating `shortlink_migrator` (owns the database) and `shortlink_app` (gets only row rights).
+- **Roles and least privilege in Postgres** — give each kind of caller its own login role, with only the rights it needs:
+  - the **app** can read, add and delete rows, but can't drop or change tables
+  - the **migration role** owns the tables and changes their structure
+  - **people** get personal, read-only logins
+
+  Only a table's owner (or a superuser) can drop it, so even a leaked app password can't destroy the tables. Like a shop: cashiers can use the till but not move the walls.
+  **Seen in:** `db/init/01-roles.sql` creating `shortlink_migrator` (owns the tables) and `shortlink_app` (only row rights).
 
 - **Object owner vs database owner** — every table belongs to the role that ran `CREATE TABLE`, which is the role you logged in as. Owning the database does not make you own the tables inside it. Only the owner (or a superuser) can `ALTER` or `DROP` a table, so migrations must always run as the same owning role: a table created by the wrong role makes the next migration fail with `must be owner of table`.
   **Seen in:** `alembic upgrade head` creating `links`, so its login decides who owns the table.

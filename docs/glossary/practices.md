@@ -84,7 +84,11 @@ Habits and design principles for keeping changes small, clear, safe and reviewab
   Badges are drawn live each time someone views the page: the Lint and Test badges from the latest run (pinned with `?branch=main&event=push` so PR runs don't affect them), the Python badge from `requires-python` in `pyproject.toml`. A green Lint badge means the last run on `main` passed the format check, lint and type check; a green Test badge means the tests passed on Python 3.13, against Postgres. Nothing more.
   **Seen in:** the top of `README.md`; the CI badges come from GitHub, the others from shields.io.
 
-- **Release when the contract is deliberate** — a release freezes behaviour that people will build on, decided or not. Before tagging, check: the planned features are built, CI is green, the README describes what exists, a changelog lists the changes, and any behaviour you got by accident (like what happens when the same URL is posted twice) is either decided and pinned by a test, or listed as a known limitation.
+- **Release when the contract is deliberate** — a release freezes behaviour that people will build on, whether you decided it or not. Before tagging, check:
+  - the planned features are built and CI is green
+  - the README describes what exists, and the changelog lists the changes
+  - any behaviour you got by accident (like posting the same URL twice) is either decided and pinned by a test, or listed as a known limitation
+
   **Seen in:** the checklist before tagging `v0.1.0`.
 
 ## Interfaces and types
