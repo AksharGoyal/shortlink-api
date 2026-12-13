@@ -37,9 +37,17 @@ The API answers at `http://127.0.0.1:8000`, and interactive docs are at `http://
 | `DELETE` | `/v1/links/{code}` | **Admin.** Deletes a link | `204` |
 | `GET` | `/{code}` | Redirects to the original URL, until the link expires | `302` |
 
-Invalid input returns `422`. An unknown code returns `404` with `{"detail": "Link not found"}`. In the unlikely case that no free code is found, `POST /v1/links` returns `503`. Posting the same URL twice creates two separate links, each with its own code.
+Invalid input returns `422`. An unknown code returns `404` with the detail `Link not found`. In the unlikely case that no free code is found, `POST /v1/links` returns `503`. Posting the same URL twice creates two separate links, each with its own code.
 
-Every link expires, 7 days after it's created unless you set `expires_in_days`. Following an expired link returns `410` with `{"detail": "Link expired"}`. Expired links are kept for 30 more days, then deleted; after that their code returns `404` and may be given to a new link. The clean-up runs whenever a link is created, so no scheduled job is needed.
+Every error uses the standard [Problem Details](https://www.rfc-editor.org/rfc/rfc9457) format, with `content-type: application/problem+json`:
+
+```json
+{"type": "about:blank", "title": "Gone", "status": 410, "detail": "Link expired"}
+```
+
+A `422` lists what was wrong with the input instead of a `detail`: `"errors": [{"field": "url", "message": "..."}]`.
+
+Every link expires, 7 days after it's created unless you set `expires_in_days`. Following an expired link returns `410` with the detail `Link expired`. Expired links are kept for 30 more days, then deleted; after that their code returns `404` and may be given to a new link. The clean-up runs whenever a link is created, so no scheduled job is needed.
 
 `POST /v1/links` is rate limited to 10 requests per minute per client. The 11th request in the same minute returns `429` with a `Retry-After` header giving the seconds until the next minute. Clients are told apart by the `CF-Connecting-IP` header that Cloudflare sets, not by `X-Forwarded-For`, which clients can fake; IPv6 clients are counted per `/64` block. Counts are kept in the `rate_limits` table, and each request deletes the counts of past minutes. Following links and the admin routes are not limited.
 

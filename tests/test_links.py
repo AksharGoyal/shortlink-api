@@ -38,7 +38,7 @@ def test_redirect_to_original_url(client, make_link):
 def test_redirect_unknown_code_returns_404(client):
     response = client.get("/doesnotexist", follow_redirects=False)
     assert response.status_code == 404
-    assert response.json() == {"detail": "Link not found"}
+    assert response.json()["detail"] == "Link not found"
 
 
 def test_list_links_returns_items_and_total(client, make_link, admin_headers):
@@ -98,7 +98,7 @@ def test_delete_link_returns_204_and_removes_it(client, make_link, admin_headers
 def test_delete_unknown_link_returns_404(client, admin_headers):
     response = client.delete("/v1/links/doesnotexist", headers=admin_headers)
     assert response.status_code == 404
-    assert response.json() == {"detail": "Link not found"}
+    assert response.json()["detail"] == "Link not found"
 
 
 def test_create_same_url_twice_returns_different_codes(make_link):
@@ -122,7 +122,7 @@ def test_create_link_returns_503_when_no_free_code(client, monkeypatch):
     monkeypatch.setattr("shortlink_api.main.generate_code", lambda: "health")
     response = client.post("/v1/links", json={"url": "https://second.example"})
     assert response.status_code == 503
-    assert response.json() == {"detail": "Could not generate a unique code"}
+    assert response.json()["detail"] == "Could not generate a unique code"
 
 
 def test_create_link_accepts_url_of_exactly_2048_chars(client):
@@ -146,21 +146,21 @@ def test_root_redirects_to_docs(client):
 def test_delete_without_key(client):
     response = client.delete("/v1/links/abc123")
     assert response.status_code == 401
-    assert response.json() == {"detail": "Invalid or missing API key"}
+    assert response.json()["detail"] == "Invalid or missing API key"
 
 
 @pytest.mark.usefixtures("admin_headers")  # configures the server's key
 def test_delete_with_invalid_key(client):
     response = client.delete("/v1/links/abc123", headers={"X-API-Key": "wrong-key"})
     assert response.status_code == 401
-    assert response.json() == {"detail": "Invalid or missing API key"}
+    assert response.json()["detail"] == "Invalid or missing API key"
 
 
 @pytest.mark.usefixtures("admin_headers")  # configures the server's key
 def test_list_without_key(client):
     response = client.get("/v1/links")
     assert response.status_code == 401
-    assert response.json() == {"detail": "Invalid or missing API key"}
+    assert response.json()["detail"] == "Invalid or missing API key"
 
 
 def test_admin_routes_refuse_when_key_not_configured(client, monkeypatch):
@@ -290,3 +290,75 @@ def test_unversioned_api_routes_are_gone(client, admin_headers):
     assert client.post("/links", json={"url": "https://example.com"}).status_code == 405
     assert client.get("/links", headers=admin_headers).status_code == 404
     assert client.delete("/links/abc123", headers=admin_headers).status_code == 404
+
+
+def assert_problem(response, status: int, title: str, detail: str | None = None):
+    assert response.status_code == status
+    assert response.headers["content-type"] == "application/problem+json"
+    body = response.json()
+    assert body["type"] == "about:blank"
+    assert body["title"] == title
+    assert body["status"] == status
+    if detail is not None:
+        assert body["detail"] == detail
+    return body
+
+
+def test_unknown_code_is_a_problem(client):
+    response = client.get("/zzzzzz", follow_redirects=False)
+    assert_problem(response, 404, "Not Found", "Link not found")
+
+
+def test_expired_link_is_a_problem(client):
+    freeze_time(T0)
+    code = post_link(client).json()["code"]
+    freeze_time(T0 + timedelta(days=7))
+    response = client.get(f"/{code}", follow_redirects=False)
+    assert_problem(response, 410, "Gone", "Link expired")
+
+
+@pytest.mark.usefixtures("admin_headers")
+def test_missing_api_key_is_a_problem(client):
+    response = client.get("/v1/links")
+    assert_problem(response, 401, "Unauthorized", "Invalid or missing API key")
+
+
+def test_rate_limit_is_a_problem_and_keeps_retry_after(client):
+    freeze_time(T0)
+    for _ in range(LIMIT):
+        post_link(client)
+    response = post_link(client)
+    assert_problem(response, 429, "Too Many Requests")
+    assert response.headers["retry-after"] == "30"
+
+
+def test_no_free_code_is_a_problem(client, monkeypatch):
+    monkeypatch.setattr("shortlink_api.main.generate_code", lambda: "health")
+    response = client.post("/v1/links", json={"url": "https://example.com"})
+    assert_problem(response, 503, "Service Unavailable")
+
+
+def test_wrong_method_is_a_problem(client):
+    response = client.put("/v1/links")
+    assert_problem(response, 405, "Method Not Allowed")
+
+
+def test_validation_error_is_a_problem_naming_the_field(client):
+    response = client.post("/v1/links", json={"url": "not a url"})
+    body = assert_problem(response, 422, "Unprocessable Content")
+    assert [error["field"] for error in body["errors"]] == ["url"]
+    assert body["errors"][0]["message"]
+
+
+def test_crash_is_a_problem_without_internals(monkeypatch):
+    monkeypatch.setenv("STORAGE", "memory")
+
+    def boom():
+        raise RuntimeError("secret internals")
+
+    monkeypatch.setattr("shortlink_api.main.generate_code", boom)
+    with TestClient(app, raise_server_exceptions=False) as client:
+        response = client.post("/v1/links", json={"url": "https://example.com"})
+    body = assert_problem(response, 500, "Internal Server Error")
+    assert "secret" not in response.text
+    assert "detail" not in body

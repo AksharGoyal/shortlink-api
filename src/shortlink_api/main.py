@@ -1,14 +1,17 @@
 import os
-from collections.abc import AsyncGenerator, Iterator
+from collections.abc import AsyncGenerator, Iterator, Mapping
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
+from http import HTTPStatus
 from importlib.metadata import version
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request
-from fastapi.responses import RedirectResponse
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse, RedirectResponse
 from psycopg_pool import ConnectionPool
 from pydantic import BaseModel, Field, HttpUrl, UrlConstraints
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from shortlink_api.auth import require_admin
 from shortlink_api.codes import MAX_ATTEMPTS, RESERVED_CODES, generate_code
@@ -82,6 +85,46 @@ def rate_limit(request: Request, repo: Repo, now: Now) -> None:
             detail=f"Rate limit exceeded: {LIMIT} requests per minute",
             headers={"Retry-After": str(retry_after(now))},
         )
+
+
+def problem(
+    status: int,
+    detail: str | None = None,
+    headers: Mapping[str, str] | None = None,
+    **extra: object,
+) -> JSONResponse:
+    body: dict[str, object] = {
+        "type": "about:blank",
+        "title": HTTPStatus(status).phrase,
+        "status": status,
+    }
+    if detail is not None:
+        body["detail"] = detail
+    body.update(extra)
+    return JSONResponse(
+        body,
+        status_code=status,
+        headers=headers,
+        media_type="application/problem+json",
+    )
+
+
+@app.exception_handler(StarletteHTTPException)
+def http_problem(request: Request, exc: StarletteHTTPException) -> JSONResponse:
+    return problem(exc.status_code, exc.detail, headers=exc.headers)
+
+
+@app.exception_handler(RequestValidationError)
+def validation_problem(request: Request, exc: RequestValidationError) -> JSONResponse:
+    errors = [
+        {"field": error["loc"][-1], "message": error["msg"]} for error in exc.errors()
+    ]
+    return problem(422, errors=errors)
+
+
+@app.exception_handler(Exception)
+def crash_problem(request: Request, exc: Exception) -> JSONResponse:
+    return problem(500)  # never echo exc: it may contain internals
 
 
 @app.get("/health")
