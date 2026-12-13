@@ -75,6 +75,12 @@ Version numbers, lockfiles, dependency updates and releases.
   Watch out: Dependabot reads version numbers literally, so a `0.16 → 0.17` bump of a `0.x` tool such as ruff counts as *minor* and lands in the group, even though `0.x` means anything may change.
   **Seen in:** `.github/dependabot.yml`; the required `lint` and `test` checks are what make these PRs safe to merge.
 
+- **Package metadata (`importlib.metadata`)** — when a Python package is installed, its name, version and dependencies are recorded alongside it. `importlib.metadata.version("shortlink-api")` reads the version back at runtime, so the code never needs its own copy. Like reading a product's label instead of keeping a separate note of what's in the box.
+  **Seen in:** `/health` reporting `"version"`.
+
+- **Single source of truth** — keep each fact in exactly one place and read it from there everywhere else. Two copies drift apart: bump `pyproject.toml`, forget a `VERSION = "0.6.0"` constant, and `/health` lies. Like a shared calendar versus everyone keeping their own paper diary.
+  **Seen in:** the version living only in `pyproject.toml`; the test reads it from there too.
+
 ## Releases
 
 - **Changelog (Keep a Changelog)** — a file written for *users* of the project, not a copy of the git log. Each version gets a dated section with groups such as *Added*, *Changed*, *Fixed* and *Removed*; an *Unreleased* section collects changes waiting for the next release. Listing *Known limitations* is honest about what a version doesn't do.

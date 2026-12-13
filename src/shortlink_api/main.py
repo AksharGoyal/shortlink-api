@@ -2,6 +2,7 @@ import os
 from collections.abc import AsyncGenerator, Iterator
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
+from importlib.metadata import version
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
@@ -23,6 +24,8 @@ from shortlink_api.repository import (
     LinkRepository,
     PostgresLinkRepository,
 )
+
+APP_VERSION = version("shortlink-api")
 
 MAX_URL_LENGTH = 2048  # matches the CHECK in the links table
 PURGE_AFTER = timedelta(days=30)
@@ -52,7 +55,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         yield
 
 
-app = FastAPI(lifespan=lifespan)
+app = FastAPI(version=APP_VERSION, lifespan=lifespan)
 
 _memory_repo = InMemoryLinkRepository()
 
@@ -81,9 +84,10 @@ def rate_limit(request: Request, repo: Repo, now: Now) -> None:
         )
 
 
-@app.api_route("/health", methods=["GET", "HEAD"])
+@app.get("/health")
+@app.head("/health", include_in_schema=False)
 def health_check() -> dict[str, str]:
-    return {"status": "ok"}
+    return {"status": "ok", "version": APP_VERSION}
 
 
 @app.get("/", include_in_schema=False)

@@ -19,6 +19,9 @@ Writing tests that catch mistakes: habits, pytest fixtures, and testing against 
 - **Name the scenario, not just the outcome** — `test_always_return_503` says what happens; `test_create_link_returns_503_when_no_free_code` says when. In a failure report, the name is often all you read first.
   **Seen in:** the `503` test for running out of code attempts.
 
+- **Warnings as errors** — a warning is a library saying "this works, but something's wrong". Left alone, it scrolls past in test output and nobody reads it. Setting pytest's `filterwarnings = ["error"]` makes any warning fail the test, so it gets fixed while it's fresh. Like a smoke alarm that stops you rather than one you learn to ignore.
+  **Seen in:** `[tool.pytest.ini_options]` in `pyproject.toml`, added after a duplicate operation ID warning went unnoticed through the 0.6.0 release.
+
 ## Tests that catch bugs
 
 - **Assert the status first** — check `response.status_code` before reading the body. Otherwise a wrong route shows up as a confusing `KeyError: 'total'` instead of a clear `assert 404 == 200`. A failing test should point at the cause.

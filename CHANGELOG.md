@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `/health` reports the running version, `{"status": "ok", "version": "..."}`, read from the installed package. The interactive docs show it too.
+
+### Fixed
+
+- The OpenAPI schema no longer gives `GET /health` and `HEAD /health` the same operation ID, which code generators reject.
+
 ## [0.6.0] - 2026-12-13
 
 ### Added
