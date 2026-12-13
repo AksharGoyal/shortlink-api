@@ -156,6 +156,9 @@ How storage is swapped without touching the routes:
 - **`Annotated[T, extra]`** — a type hint that carries extra information: the type is still `T` for editors and type checkers, while libraries read the extra part. FastAPI uses it for `Annotated[LinkRepository, Depends(get_repo)]`, and giving it a name (a type alias such as `Repo`) avoids repeating it on every route.
   **Seen in:** `Repo = Annotated[LinkRepository, Depends(get_repo, ...)]` in `main.py`.
 
+- **`NamedTuple`** — a tuple whose positions have names: `link.url` instead of `link[0]`. Still a plain tuple underneath, so it compares with `==` and unpacks like one. Like a spreadsheet row with column headers, versus the same row with only column letters.
+  **Seen in:** `Link(url, expires_at)` returned by `LinkRepository.get`.
+
 ## Correctness under concurrency and bad data
 
 - **Check-then-act race** — "check whether X exists, then act on it" in two steps leaves a gap where another request can change X in between. One operation that does both and reports the result (`delete` returning `bool`, or an insert the database rejects on a duplicate key) closes the gap.

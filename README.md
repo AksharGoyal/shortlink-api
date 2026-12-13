@@ -31,13 +31,15 @@ The API answers at `http://127.0.0.1:8000`, and interactive docs are at `http://
 
 | Method | Path | Does | Success |
 |---|---|---|---|
-| `GET` | `/health` | Reports that the service is up | `200` |
-| `POST` | `/links` | Creates a short link from `{"url": "..."}` (`http` or `https`, at most 2048 characters) | `201` |
+| `GET`, `HEAD` | `/health` | Reports that the service is up | `200` |
+| `POST` | `/links` | Creates a short link from `{"url": "...", "expires_in_days": 7}` (`http` or `https`, at most 2048 characters; expiry optional, 1–365 days, default 7) | `201` |
 | `GET` | `/links` | **Admin.** Lists links, paginated with `limit` (1–100, default 20) and `offset` | `200` |
 | `DELETE` | `/links/{code}` | **Admin.** Deletes a link | `204` |
-| `GET` | `/{code}` | Redirects to the original URL | `302` |
+| `GET` | `/{code}` | Redirects to the original URL, until the link expires | `302` |
 
 Invalid input returns `422`. An unknown code returns `404` with `{"detail": "Link not found"}`. In the unlikely case that no free code is found, `POST /links` returns `503`. Posting the same URL twice creates two separate links, each with its own code.
+
+Every link expires, 7 days after it's created unless you set `expires_in_days`. Following an expired link returns `410` with `{"detail": "Link expired"}`. Expired links are kept for 30 more days, then deleted; after that their code returns `404` and may be given to a new link. The clean-up runs whenever a link is created, so no scheduled job is needed.
 
 `POST /links` is rate limited to 10 requests per minute per client. The 11th request in the same minute returns `429` with a `Retry-After` header giving the seconds until the next minute. Clients are told apart by the `CF-Connecting-IP` header that Cloudflare sets, not by `X-Forwarded-For`, which clients can fake; IPv6 clients are counted per `/64` block. Counts are kept in the `rate_limits` table, and each request deletes the counts of past minutes. Following links and the admin routes are not limited.
 
@@ -54,7 +56,7 @@ curl -X POST http://127.0.0.1:8000/links \
 ```
 
 ```json
-{"code": "vDmrLs", "url": "https://example.com/"}
+{"code": "vDmrLs", "url": "https://example.com/", "expires_at": "2026-12-20T10:00:00.123456+00:00"}
 ```
 
 Follow it (your code will differ):
@@ -100,7 +102,27 @@ Without `--env-file .env`, the Postgres tests are skipped locally. CI always run
 
 On its first start, Postgres creates the `shortlink_test` database and runs the scripts in `db/init/`, which create the `shortlink_migrator` and `shortlink_app` roles. They run only on an empty volume. After changing them, recreate the volume with `docker compose down -v` (this deletes your local data).
 
-Migrations connect through `MIGRATION_DATABASE_URL`, separate from the app's `DATABASE_URL`, so they can run as the role that owns the tables. Migrations grant `shortlink_app` only what it uses: `SELECT`, `INSERT` and `DELETE` on `links`, and `SELECT`, `INSERT`, `UPDATE` and `DELETE` on `rate_limits`.
+Migrations connect through `MIGRATION_DATABASE_URL`, separate from the app's `DATABASE_URL`, so they can run as the role that owns the tables. Migrations grant `shortlink_app` only what it uses: `SELECT`, `INSERT` and `DELETE` on `links` (deleting is also how expired links are cleaned up), and `SELECT`, `INSERT`, `UPDATE` and `DELETE` on `rate_limits`.
+
+## Deploying
+
+Production runs on FastAPI Cloud with Neon Postgres. After a pull request is merged:
+
+1. **Migrate**, if the release adds a migration. Use the database's *direct* connection string (not the pooled one) for the `shortlink_migrator` role. `read -s` keeps it off the screen and out of your shell history:
+
+   ```bash
+   read -s M && MIGRATION_DATABASE_URL="$M" uv run alembic upgrade head; unset M
+   ```
+
+2. **Deploy** from an up-to-date `main`:
+
+   ```bash
+   git switch main && git pull && uv run fastapi deploy
+   ```
+
+3. **Check** that it's live: `curl -s https://shortlink-api.fastapicloud.dev/health` returns `{"status":"ok"}`.
+
+Migrations always come before the deploy, and each one must keep the code that's already running working, because the old version serves requests until the new one is live.
 
 ## Glossary
 

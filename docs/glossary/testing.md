@@ -222,6 +222,9 @@ What pytest does around every test that asks for `client`:
 
 ## Testing against a real database
 
+- **Testing a migration on existing rows** — a test can go back in time: downgrade to the revision before a migration, insert a row the old way, upgrade, then check what happened to that row. That proves the migration handles data that was already there, which an empty test database never shows. Like checking that a renovation didn't damage the furniture: you need furniture in the room first.
+  **Seen in:** `test_existing_links_expire_7_days_after_migration` in `tests/test_migrations.py`.
+
 - **Separate test database** — tests connect to their own database (`TEST_DATABASE_URL`), migrated to the latest schema at the start of the run, never to the one you develop against. Otherwise leftover dev rows break assertions like `count() == 0`, and a test that forgets to roll back changes your data.
   **Seen in:** the `test_database_url` fixture in `tests/conftest.py`; `shortlink_test`, created by `db/init/01-roles.sql`.
 

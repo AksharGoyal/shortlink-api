@@ -1,13 +1,13 @@
 import os
 from collections.abc import AsyncGenerator, Iterator
 from contextlib import asynccontextmanager
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import RedirectResponse
 from psycopg_pool import ConnectionPool
-from pydantic import BaseModel, HttpUrl, UrlConstraints
+from pydantic import BaseModel, Field, HttpUrl, UrlConstraints
 
 from shortlink_api.auth import require_admin
 from shortlink_api.codes import MAX_ATTEMPTS, RESERVED_CODES, generate_code
@@ -25,10 +25,12 @@ from shortlink_api.repository import (
 )
 
 MAX_URL_LENGTH = 2048  # matches the CHECK in the links table
+PURGE_AFTER = timedelta(days=30)
 
 
 class LinkCreate(BaseModel):
     url: Annotated[HttpUrl, UrlConstraints(max_length=MAX_URL_LENGTH)]
+    expires_in_days: int = Field(default=7, ge=1, le=365)
 
 
 @asynccontextmanager
@@ -65,11 +67,10 @@ def get_repo(request: Request) -> Iterator[LinkRepository]:
 
 
 Repo = Annotated[LinkRepository, Depends(get_repo, scope="function")]
+Now = Annotated[datetime, Depends(utc_now)]
 
 
-def rate_limit(
-    request: Request, repo: Repo, now: Annotated[datetime, Depends(utc_now)]
-) -> None:
+def rate_limit(request: Request, repo: Repo, now: Now) -> None:
     window = window_start(now)
     repo.purge_rate_limits(window)
     if repo.hit(client_key(request), window) > LIMIT:
@@ -80,7 +81,7 @@ def rate_limit(
         )
 
 
-@app.get("/health")
+@app.api_route("/health", methods=["GET", "HEAD"])
 def health_check() -> dict[str, str]:
     return {"status": "ok"}
 
@@ -91,12 +92,14 @@ def root() -> RedirectResponse:
 
 
 @app.post("/links", status_code=201, dependencies=[Depends(rate_limit)])
-def create_link(payload: LinkCreate, repo: Repo) -> dict[str, str]:
+def create_link(payload: LinkCreate, repo: Repo, now: Now) -> dict[str, str]:
+    repo.purge_expired(now - PURGE_AFTER)
     url = str(payload.url)
+    expires_at = now + timedelta(days=payload.expires_in_days)
     for _ in range(MAX_ATTEMPTS):
         code = generate_code()
-        if code not in RESERVED_CODES and repo.add(code, url):
-            return {"code": code, "url": url}
+        if code not in RESERVED_CODES and repo.add(code, url, expires_at):
+            return {"code": code, "url": url, "expires_at": expires_at.isoformat()}
     raise HTTPException(status_code=503, detail="Could not generate a unique code")
 
 
@@ -120,8 +123,10 @@ def delete_link(code: str, repo: Repo) -> None:
 
 
 @app.get("/{code}")
-def redirect(code: str, repo: Repo) -> RedirectResponse:
-    url = repo.get(code)
-    if url is None:
+def redirect(code: str, repo: Repo, now: Now) -> RedirectResponse:
+    link = repo.get(code)
+    if link is None:
         raise HTTPException(status_code=404, detail="Link not found")
-    return RedirectResponse(url, status_code=302)
+    if link.expires_at <= now:
+        raise HTTPException(status_code=410, detail="Link expired")
+    return RedirectResponse(link.url, status_code=302)

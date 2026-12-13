@@ -55,8 +55,11 @@ How the app goes from a laptop to a public URL: the hosting platform, secrets, a
   Like a kitchen: a tasting station, an inspector's test kitchen, and the restaurant floor. Spoiling a dish at the first two costs nothing. Trying the app by hand needs no database at all: `STORAGE=memory` keeps links in memory.
   **Seen in:** `TEST_DATABASE_URL` in the local env file; the `services: db` block in `test.yml`.
 
-- **Migrate before you deploy** — run the database migrations first, then release the code that uses them. New code that reads a column that doesn't exist yet fails on every request; old code keeps working against a schema with an extra column. So each schema change must be safe for the code already running.
+- **Migrate before you deploy** — run the database migrations first, then release the code that uses them. New code that reads a column that doesn't exist yet fails on every request; old code keeps working against a schema with an extra column. So each schema change must be safe for the code already running. The full order is **merge, then migrate, then deploy**: merging first means the migration has passed review and CI before it touches real data.
   **Seen in:** running `alembic upgrade head` on Neon as `shortlink_migrator` before the app's first deploy.
+
+- **Never edit a migration that has already run** — once a database has run a migration, Alembic records it as done and won't run it again, even if the file changes. Editing it afterwards makes the file lie about what that database looks like, and other databases that run the new version end up different. Fix mistakes with a *new* migration instead. Like a bank statement: you don't rewrite last month's, you add a correcting entry to this month's.
+  **Seen in:** the `expires_at` migration, applied to Neon before its pull request was merged, so it was frozen from then on.
 
 - **A new required column needs a default** — between running a migration and deploying new code, the *old* code is still serving requests. If the migration adds a `NOT NULL` column with no default, every insert from the old code fails, because it doesn't know the column exists. Give the column a `DEFAULT`, so old inserts get a sensible value, and fill existing rows in the same migration. Like adding a new required field to a paper form: until everyone has the new form, the office fills that box in for them.
 

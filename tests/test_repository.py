@@ -2,10 +2,14 @@
 
 from datetime import UTC, datetime
 
-from shortlink_api.repository import LinkRepository
+from shortlink_api.repository import Link, LinkRepository
 
 T0 = datetime(2026, 12, 13, 10, 0, tzinfo=UTC)
 T1 = datetime(2026, 12, 13, 10, 1, tzinfo=UTC)
+# Expiry times must be in the future: Postgres checks expires_at > created_at,
+# and created_at is the real time of the insert.
+E0 = datetime(2099, 1, 1, tzinfo=UTC)
+E1 = datetime(2099, 1, 2, tzinfo=UTC)
 
 
 def codes(page: list[tuple[str, str]]) -> list[str]:
@@ -14,12 +18,12 @@ def codes(page: list[tuple[str, str]]) -> list[str]:
 
 def add_links(repo: LinkRepository, n: int) -> None:
     for i in range(n):
-        repo.add(f"code{i:02d}", f"https://example.com/{i}")
+        repo.add(f"code{i:02d}", f"https://example.com/{i}", E0)
 
 
 def test_get_returns_added_url(repo: LinkRepository) -> None:
-    repo.add("abc123", "https://example.com/")
-    assert repo.get("abc123") == "https://example.com/"
+    repo.add("abc123", "https://example.com/", E0)
+    assert repo.get("abc123") == Link("https://example.com/", E0)
 
 
 def test_get_unknown_returns_none(repo: LinkRepository) -> None:
@@ -27,7 +31,7 @@ def test_get_unknown_returns_none(repo: LinkRepository) -> None:
 
 
 def test_delete_removes_link(repo: LinkRepository) -> None:
-    repo.add("abc123", "https://example.com/")
+    repo.add("abc123", "https://example.com/", E0)
     assert repo.delete("abc123") is True
     assert repo.get("abc123") is None
 
@@ -38,9 +42,9 @@ def test_delete_unknown_returns_false(repo: LinkRepository) -> None:
 
 def test_count_counts_links(repo: LinkRepository) -> None:
     assert repo.count() == 0
-    repo.add("abc123", "https://example.com/")
+    repo.add("abc123", "https://example.com/", E0)
     assert repo.count() == 1
-    repo.add("def456", "https://example.org/")
+    repo.add("def456", "https://example.org/", E0)
     assert repo.count() == 2
     repo.delete("abc123")
     assert repo.count() == 1
@@ -48,7 +52,7 @@ def test_count_counts_links(repo: LinkRepository) -> None:
 
 def test_list_links_returns_insertion_order(repo: LinkRepository) -> None:
     for code in ["ccc333", "aaa111", "bbb222"]:
-        repo.add(code, f"https://{code}.example/")
+        repo.add(code, f"https://{code}.example/", E0)
     assert codes(repo.list_links(10, 0)) == ["ccc333", "aaa111", "bbb222"]
 
 
@@ -68,9 +72,9 @@ def test_list_links_offset_past_end_returns_empty(repo: LinkRepository) -> None:
 def test_add_existing_code_returns_false_and_keeps_original(
     repo: LinkRepository,
 ) -> None:
-    assert repo.add("abc123", "https://example.com/") is True
-    assert repo.add("abc123", "https://example.org/") is False
-    assert repo.get("abc123") == "https://example.com/"
+    assert repo.add("abc123", "https://example.com/", E0) is True
+    assert repo.add("abc123", "https://example.org/", E0) is False
+    assert repo.get("abc123") == Link("https://example.com/", E0)
 
 
 def test_first_hit_returns_one(repo: LinkRepository) -> None:
@@ -104,3 +108,11 @@ def test_purge_with_nothing_old_returns_zero(repo: LinkRepository) -> None:
     repo.hit("203.0.113.8", T1)
     assert repo.purge_rate_limits(T1) == 0
     assert repo.hit("203.0.113.8", T1) == 2
+
+
+def test_purge_expired_removes_only_older_links(repo: LinkRepository) -> None:
+    repo.add("aaa111", "https://a.example/", E0)
+    repo.add("bbb222", "https://b.example/", E1)
+    assert repo.purge_expired(E1) == 1
+    assert repo.get("aaa111") is None
+    assert repo.get("bbb222") is not None
