@@ -33,3 +33,6 @@ dev = [
     "ruff>=0.17.6",
     "ty>=1.2.0",
 ]
+
+[tool.pytest.ini_options]
+filterwarnings = ["error"]

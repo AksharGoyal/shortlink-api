@@ -31,7 +31,7 @@ The API answers at `http://127.0.0.1:8000`, and interactive docs are at `http://
 
 | Method | Path | Does | Success |
 |---|---|---|---|
-| `GET`, `HEAD` | `/health` | Reports that the service is up | `200` |
+| `GET`, `HEAD` | `/health` | Reports that the service is up, and which version is running | `200` |
 | `POST` | `/links` | Creates a short link from `{"url": "...", "expires_in_days": 7}` (`http` or `https`, at most 2048 characters; expiry optional, 1–365 days, default 7) | `201` |
 | `GET` | `/links` | **Admin.** Lists links, paginated with `limit` (1–100, default 20) and `offset` | `200` |
 | `DELETE` | `/links/{code}` | **Admin.** Deletes a link | `204` |
@@ -120,7 +120,7 @@ Production runs on FastAPI Cloud with Neon Postgres. After a pull request is mer
    git switch main && git pull && uv run fastapi deploy
    ```
 
-3. **Check** that it's live: `curl -s https://shortlink-api.fastapicloud.dev/health` returns `{"status":"ok"}`.
+3. **Check** that the new version is live: `curl -s https://shortlink-api.fastapicloud.dev/health` returns `{"status":"ok","version":"..."}` with the version just released. During a rollout the old version may answer for a minute or two.
 
 Migrations always come before the deploy, and each one must keep the code that's already running working, because the old version serves requests until the new one is live.
 
