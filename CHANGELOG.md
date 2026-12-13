@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-13
+
 ### Added
 
 - `/health` reports the running version, `{"status": "ok", "version": "..."}`, read from the installed package. The interactive docs show it too.
@@ -99,7 +101,8 @@ First release: create, follow, list and delete short links.
 - A generated code could match a reserved path such as `health`, which would make that link unreachable.
 - There is no authentication or rate limiting: anyone who can reach the API can create and delete links.
 
-[Unreleased]: https://github.com/AksharGoyal/shortlink-api/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/AksharGoyal/shortlink-api/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/AksharGoyal/shortlink-api/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/AksharGoyal/shortlink-api/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/AksharGoyal/shortlink-api/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/AksharGoyal/shortlink-api/compare/v0.3.0...v0.4.0
