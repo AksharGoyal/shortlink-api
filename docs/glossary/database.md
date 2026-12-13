@@ -193,14 +193,14 @@ Who may do what, in this project:
 
   | Command | Does |
   |---|---|
-  | `psql -U shortlink -d shortlink -c 'SQL'` | connect as a user to a database, run one command, exit |
+  | `psql -U shortlink -d shortlink_test -c 'SQL'` | connect as a user to a database, run one command, exit |
   | `\dt` · `\d links` | list tables · describe one |
   | `\du` · `\l` | list roles · list databases with owners |
   | `\dp` · `\dn+` | table privileges · schemas with their rights |
   | `\r` · `\q` | clear an unfinished statement · quit |
 
   `\dp` also has a *Column privileges* column, for rights on single columns, and a *Policies* column, for row-level security rules.
-  **Seen in:** `docker compose exec db psql -U shortlink -c '\dt'`.
+  **Seen in:** `docker compose exec db psql -U shortlink -d shortlink_test -c '\dt'`.
 
 - **psql prompt states** — the prompt shows what psql is waiting for. `neondb=>` is ready for a new statement; `neondb->` means the previous statement is unfinished (usually a missing `;`), so nothing has been sent yet; `'` or `"` in that spot means an open quote. `\r` clears the unfinished buffer.
   **Seen in:** `CREATE ROLE` lines that never ran because they sat in the buffer at a `neondb-?>` prompt.
