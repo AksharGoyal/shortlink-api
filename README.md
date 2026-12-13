@@ -11,7 +11,7 @@ A small URL shortener API built with FastAPI. It is a learning project that grow
 
 ## Status
 
-Version `0.4.0`, live at https://shortlink-api.fastapicloud.dev (interactive docs at [`/docs`](https://shortlink-api.fastapicloud.dev/docs)). Links are stored in Postgres when `DATABASE_URL` is set (see [Database](#database)). Without it, the app refuses to start, unless you set `STORAGE=memory` to keep links **in memory** for local development (they are lost whenever the server restarts). Rate limiting and versioned routes (`/v1`) are planned but not built yet. See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
+Version `0.4.0`, live at https://shortlink-api.fastapicloud.dev (interactive docs at [`/docs`](https://shortlink-api.fastapicloud.dev/docs)). Links are stored in Postgres when `DATABASE_URL` is set (see [Database](#database)). Without it, the app refuses to start, unless you set `STORAGE=memory` to keep links **in memory** for local development (they are lost whenever the server restarts). Versioned routes (`/v1`) are planned but not built yet. See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
 
 ## Quickstart
 
@@ -37,6 +37,8 @@ The API answers at `http://127.0.0.1:8000`, and interactive docs are at `http://
 | `GET` | `/{code}` | Redirects to the original URL | `302` |
 
 Invalid input returns `422`. An unknown code returns `404` with `{"detail": "Link not found"}`. In the unlikely case that no free code is found, `POST /links` returns `503`. Posting the same URL twice creates two separate links, each with its own code.
+
+`POST /links` is rate limited to 10 requests per minute per client. The 11th request in the same minute returns `429` with a `Retry-After` header giving the seconds until the next minute. Clients are told apart by the `CF-Connecting-IP` header that Cloudflare sets, not by `X-Forwarded-For`, which clients can fake; IPv6 clients are counted per `/64` block. Counts are kept in the `rate_limits` table, and each request deletes the counts of past minutes. Following links and the admin routes are not limited.
 
 Admin routes need an `X-API-Key` header that matches the server's `ADMIN_API_KEY` environment variable. A missing or wrong key returns `401`, and so does every request when `ADMIN_API_KEY` is not set. Generate a key with `uv run python -c "import secrets; print(secrets.token_urlsafe(32))"`.
 
@@ -98,7 +100,7 @@ Without `--env-file .env`, the Postgres tests are skipped locally. CI always run
 
 On its first start, Postgres runs the scripts in `db/init/`: they create the `shortlink_migrator` and `shortlink_app` roles and the `shortlink_test` database. They run only on an empty volume. After changing them, recreate the volume with `docker compose down -v` (this deletes your local data).
 
-Migrations connect through `MIGRATION_DATABASE_URL`, separate from the app's `DATABASE_URL`, so they can run as the role that owns the tables. A migration grants `shortlink_app` only `SELECT`, `INSERT` and `DELETE` on `links`.
+Migrations connect through `MIGRATION_DATABASE_URL`, separate from the app's `DATABASE_URL`, so they can run as the role that owns the tables. Migrations grant `shortlink_app` only what it uses: `SELECT`, `INSERT` and `DELETE` on `links`, and `SELECT`, `INSERT`, `UPDATE` and `DELETE` on `rate_limits`.
 
 ## Glossary
 

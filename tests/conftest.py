@@ -53,9 +53,7 @@ def test_database_url() -> str:
             )
         pytest.skip("TEST_DATABASE_URL or TEST_MIGRATION_DATABASE_URL not set")
     with pytest.MonkeyPatch.context() as mp:
-        mp.setenv(
-            "MIGRATION_DATABASE_URL", migration_url
-        )  # migrations/env.py reads DATABASE_URL
+        mp.setenv("MIGRATION_DATABASE_URL", migration_url)
         command.upgrade(Config(str(ALEMBIC_INI)), "head")
     return url
 

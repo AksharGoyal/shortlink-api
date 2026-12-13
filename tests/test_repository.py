@@ -1,6 +1,11 @@
 """Contract tests: every LinkRepository implementation must pass all of these."""
 
+from datetime import UTC, datetime
+
 from shortlink_api.repository import LinkRepository
+
+T0 = datetime(2026, 12, 13, 10, 0, tzinfo=UTC)
+T1 = datetime(2026, 12, 13, 10, 1, tzinfo=UTC)
 
 
 def codes(page: list[tuple[str, str]]) -> list[str]:
@@ -66,3 +71,36 @@ def test_add_existing_code_returns_false_and_keeps_original(
     assert repo.add("abc123", "https://example.com/") is True
     assert repo.add("abc123", "https://example.org/") is False
     assert repo.get("abc123") == "https://example.com/"
+
+
+def test_first_hit_returns_one(repo: LinkRepository) -> None:
+    assert repo.hit("203.0.113.7", T0) == 1
+
+
+def test_hits_in_same_window_add_up(repo: LinkRepository) -> None:
+    repo.hit("203.0.113.7", T0)
+    assert repo.hit("203.0.113.7", T0) == 2
+
+
+def test_new_window_starts_over(repo: LinkRepository) -> None:
+    repo.hit("203.0.113.7", T0)
+    assert repo.hit("203.0.113.7", T1) == 1
+
+
+def test_clients_are_counted_separately(repo: LinkRepository) -> None:
+    repo.hit("203.0.113.7", T0)
+    assert repo.hit("203.0.113.8", T0) == 1
+
+
+def test_purge_removes_only_old_windows(repo: LinkRepository) -> None:
+    repo.hit("203.0.113.7", T0)
+    repo.hit("203.0.113.8", T0)
+    repo.hit("203.0.113.7", T1)
+    assert repo.purge_rate_limits(T1) == 2
+    assert repo.hit("203.0.113.7", T1) == 2
+
+
+def test_purge_with_nothing_old_returns_zero(repo: LinkRepository) -> None:
+    repo.hit("203.0.113.8", T1)
+    assert repo.purge_rate_limits(T1) == 0
+    assert repo.hit("203.0.113.8", T1) == 2

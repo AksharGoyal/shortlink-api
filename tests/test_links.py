@@ -1,7 +1,11 @@
+from datetime import UTC, datetime
+
 import pytest
 from fastapi.testclient import TestClient
 
-from shortlink_api.main import app
+from shortlink_api.main import app, get_repo
+from shortlink_api.ratelimit import LIMIT, utc_now, window_start
+from shortlink_api.repository import InMemoryLinkRepository
 
 
 def test_create_link_returns_201_with_code(client):
@@ -168,3 +172,53 @@ def test_app_refuses_to_start_without_database_url(monkeypatch):
     monkeypatch.delenv("STORAGE", raising=False)
     with pytest.raises(RuntimeError, match="DATABASE_URL"), TestClient(app):
         pass
+
+
+T0 = datetime(2026, 12, 13, 10, 0, 30, tzinfo=UTC)
+T1 = datetime(2026, 12, 13, 10, 1, 5, tzinfo=UTC)
+
+
+def freeze_time(at: datetime) -> None:
+    app.dependency_overrides[utc_now] = lambda: at
+
+
+def post_link(client, ip="203.0.113.7"):
+    return client.post(
+        "/links", json={"url": "https://example.com"}, headers={"CF-Connecting-IP": ip}
+    )
+
+
+def test_create_link_returns_429_over_the_limit(client):
+    freeze_time(T0)
+    for _ in range(LIMIT):
+        assert post_link(client).status_code == 201
+    response = post_link(client)
+    assert response.status_code == 429
+    assert response.headers["retry-after"] == "30"
+
+
+def test_rate_limit_is_per_client(client):
+    freeze_time(T0)
+    for _ in range(LIMIT):
+        post_link(client)
+    assert post_link(client).status_code == 429
+    assert post_link(client, ip="203.0.113.8").status_code == 201
+
+
+def test_rate_limit_resets_next_minute(client):
+    freeze_time(T0)
+    for _ in range(LIMIT):
+        post_link(client)
+    assert post_link(client).status_code == 429
+    freeze_time(T1)
+    assert post_link(client).status_code == 201
+
+
+def test_rate_limit_purges_old_windows(client):
+    repo = InMemoryLinkRepository()
+    app.dependency_overrides[get_repo] = lambda: repo
+    freeze_time(T0)
+    post_link(client)
+    freeze_time(T1)
+    post_link(client)
+    assert repo.purge_rate_limits(window_start(T1)) == 0

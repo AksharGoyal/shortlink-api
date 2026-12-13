@@ -24,6 +24,34 @@ Storing data in Postgres: tables and constraints, safe writes, migrations, roles
 - **`timestamptz`** — a timestamp with time zone: Postgres stores an exact moment (in UTC) and converts it to your session's zone when shown. Plain `timestamp` stores a wall-clock reading with no zone, which becomes ambiguous across servers and daylight saving. Use `timestamptz` for "when did this happen".
   **Seen in:** `created_at timestamptz NOT NULL DEFAULT now()`.
 
+- **Index (B-tree)** — a sorted lookup structure kept beside a table, so Postgres can jump to matching rows instead of reading every row (a *sequential scan*). Like a book's index, or a phone book sorted by surname: you open near the right page instead of reading from page one. A *B-tree* is the default kind: a shallow, balanced tree of sorted pages, a few levels deep even for millions of rows, so a lookup touches only a handful of pages. Because it is sorted it serves `=`, `<`, `>`, `BETWEEN` and `ORDER BY`. A multi-column index is sorted by the first column, then the second, so `(key, window_start)` helps `WHERE key = ...` but not `WHERE window_start < ...` on its own; that needs its own index. The cost: every insert and update also updates each index. Snowflake has no indexes like this; it skips whole micro-partitions using min/max metadata instead.
+
+  ```text
+                [ m ]                  root: which half?
+              /       \
+        [ c  g ]      [ r  w ]         branch pages
+        /  |  \       /  |  \
+     a-b  d-f  h-l  n-q  s-v  x-z      leaf pages → rows
+  ```
+
+  **Seen in:** `\d rate_limits`: `rate_limits_pkey PRIMARY KEY, btree (key, window_start)` (a primary key always gets one) and `rate_limits_window_start_idx btree (window_start)` for cleanup.
+
+- **Metadata** — data *about* data: not the rows themselves, but facts describing them, such as a table's column names and types, a file's size, or the smallest and largest value in a chunk. Like the label on a moving box ("kitchen, plates, fragile"): you know what's inside without opening it.
+  **Seen in:** `\d rate_limits` (column names, types, constraints) is metadata about the table, not its rows.
+
+- **Min/max metadata and pruning** — a database that stores data in big chunks can record, for each chunk and column, the smallest and largest value inside (*min/max metadata*, or a *zone map*). A query for `WHERE event_date = '2026-12-13'` then skips every chunk whose range can't contain that date without reading it: that skipping is *pruning*. Like moving boxes labelled "A–F", "G–M": to find "Kapoor" you open only the G–M box. It works best when similar values sit together (data loaded in date order); if every chunk spans every date, nothing can be skipped. Snowflake does this automatically for its micro-partitions, which is why it needs no indexes, and the query profile shows it as "partitions scanned" vs "partitions total". Postgres's closest equivalent is a *BRIN* index (block range index), which stores min/max per range of table pages: tiny, and good for huge tables appended in time order; a B-tree instead points at individual rows.
+
+  ```text
+  chunk 1: event_date 2026-12-01 … 2026-12-05   → skip
+  chunk 2: event_date 2026-12-06 … 2026-12-12   → skip
+  chunk 3: event_date 2026-12-13 … 2026-12-15   → read
+  ```
+
+  **Seen in:** Snowflake query profiles ("Partitions scanned"); a comparison point for the B-tree indexes on `rate_limits`.
+
+- **Micro-partition (Snowflake)** — the chunk Snowflake stores table data in: roughly 50–500 MB of rows before compression, stored by column, with min/max metadata for each column. Snowflake creates them automatically on every write (`COPY INTO`, `INSERT`, `CREATE TABLE AS`); you never define them. They are *immutable*: `UPDATE`, `DELETE` and `MERGE` write new micro-partitions with the changed rows and retire the old ones, which Time Travel keeps around for a while. Rows land in the order they were loaded, so data loaded day by day prunes well by date for free; a *clustering key* makes Snowflake re-sort rows in the background when that natural order isn't good enough. Like pages of a ledger written in ink: you never erase a page, you write a corrected page and file the old one away.
+  **Seen in:** Snowflake's `SYSTEM$CLUSTERING_INFORMATION` and query profiles; a comparison point for Postgres, which stores rows in 8 KB pages and writes a new version of just the changed row.
+
 ## Writing safely
 
 - **`INSERT ... ON CONFLICT DO NOTHING`** — an insert that skips the row, without an error, when it would break a `UNIQUE` or primary key constraint. The check and the insert happen in one statement, so it closes a check-then-act race. The variant `ON CONFLICT DO UPDATE` is an *upsert* (insert, or update the existing row).
@@ -39,13 +67,13 @@ Storing data in Postgres: tables and constraints, safe writes, migrations, roles
 - **Shared counters in the database (fixed window)** — a rate limit needs one count that every replica sees, so it lives in the database, not in each process's memory. A *fixed window* counts per client per period (say per minute). One statement adds one and reads the new total atomically, so two simultaneous requests can't both see the old count:
 
   ```sql
-  INSERT INTO rate_limits (ip, window_start, count) VALUES ($1, $2, 1)
-  ON CONFLICT (ip, window_start) DO UPDATE SET count = rate_limits.count + 1
+  INSERT INTO rate_limits (key, window_start, count) VALUES (%s, %s, 1)
+  ON CONFLICT (key, window_start) DO UPDATE SET count = rate_limits.count + 1
   RETURNING count;
   ```
 
-  Old windows are deleted by a periodic cleanup.
-  **Seen in:** the `rate_limits` table planned for shortlink-api.
+  Old windows are deleted by the requests themselves (`DELETE FROM rate_limits WHERE window_start < %s`), so no scheduler is needed; the index on `window_start` keeps that delete fast.
+  **Seen in:** `PostgresLinkRepository.hit` and `purge_rate_limits`.
 
 - **Transaction (`BEGIN` / `COMMIT` / `ROLLBACK`)** — a group of statements that succeed or fail as one unit. `BEGIN` starts it, `COMMIT` makes every change permanent, `ROLLBACK` undoes every change since `BEGIN`. Until `COMMIT`, other connections don't see the changes.
   **Seen in:** trying a `CREATE TABLE` and test inserts, then rolling them back.
@@ -78,7 +106,14 @@ Storing data in Postgres: tables and constraints, safe writes, migrations, roles
 
 ## Migrations
 
-- **Schema migration** — a numbered, version-controlled file that changes the database schema one step (create a table, add a column), with an `upgrade` and usually a `downgrade`. A migration tool records in the database which migrations have run (Alembic's `alembic_version` table) and applies only the new ones, in order, so every database — your laptop, CI, production — ends up with the same schema built from files in git, and existing data is changed in place instead of being dropped and recreated.
+- **Schema migration** — a numbered, version-controlled file that changes the database schema one step (create a table, add a column), with an `upgrade` and usually a `downgrade`. A migration tool records in the database which migrations have run (Alembic's `alembic_version` table) and applies only the new ones, in order, so every database — your laptop, CI, production — ends up with the same schema built from files in git, and existing data is changed in place instead of being dropped and recreated. Think of git for the schema: each migration is a commit, `alembic_version` is "which commit this database is on", and `upgrade head` is pulling the latest. Or a recipe card stapled to each change, so every kitchen can make the same dish. Without them, someone types `CREATE TABLE` by hand into each database, one gets forgotten, and the app breaks with `relation "rate_limits" does not exist` only in production.
+
+  | Database | Who runs the migrations |
+  |---|---|
+  | local Docker | you, `uv run alembic upgrade head` |
+  | CI's throwaway Postgres | the test fixture, `command.upgrade(..., "head")` |
+  | Neon (production) | you, before deploying the code that needs it |
+
   **Seen in:** `migrations/versions/` and `alembic upgrade head`, which connects through `MIGRATION_DATABASE_URL` (read in `migrations/env.py`).
 
 - **Fix the generator, not each output** — when a tool generates files that keep needing the same fix (Alembic's migration stubs failing ruff), change the template or add a hook once, instead of hand-fixing every generated file. Alembic's `script.py.mako` is the template, and `post_write_hooks` in `alembic.ini` runs ruff on each new revision.
@@ -138,7 +173,8 @@ Who may do what, in this project:
   =c/shortlink                             every role (empty grantee) may connect
   ```
 
-  **Seen in:** `\dp links` and `\l`.
+  A `+` at the end of a line means the cell continues on the next line: one grant per line.
+  **Seen in:** `\dp links`, `\dp rate_limits` and `\l`.
 
 - **Setting a role's password: `\password` vs `ALTER ROLE`** — psql's `\password name` asks for the password without showing it and sends only a hash, so it never appears in SQL, logs or history. Some managed hosts refuse hashes because they manage passwords themselves (Neon replies `Neon only supports being given plaintext passwords`); there you use `ALTER ROLE name PASSWORD '...'` over an encrypted connection, from a client whose history is thrown away. Use long random passwords of letters and digits, so they need no escaping in connection URLs.
   **Seen in:** setting the `shortlink_migrator` and `shortlink_app` passwords on Neon from a throwaway `docker run --rm` psql.

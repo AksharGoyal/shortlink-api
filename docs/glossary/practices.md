@@ -31,6 +31,12 @@ Habits and design principles for keeping changes small, clear, safe and reviewab
 - **Don't fetch what you already have** — after storing a value, return the value you stored instead of reading it back. On a database the read-back is an extra query, and its type (`str | None`) is looser than what you know (`str`).
   **Seen in:** `create_link` returning `url` instead of `repo.get(code)`.
 
+- **Monolith vs microservices** — a *monolith* is one program deployed as one unit; *microservices* split the work into separate programs that talk over the network, each deployed on its own. A monolith is the right start: one deploy, one log, function calls instead of network calls. Splitting pays off when separate teams need to ship separately or parts need very different scaling, and it costs network failures, versioned APIs between services and harder debugging. Like a restaurant kitchen: one kitchen with stations works fine until there are so many cooks that a second building makes sense.
+  **Seen in:** shortlink-api, a single FastAPI app on FastAPI Cloud.
+
+- **Modular monolith** — still one deployable program, but split *inside* into modules that each own one job and talk through small interfaces. "Monolithic" is a problem when everything lives in one tangled file, not when everything ships together. Split a module out when a file mixes jobs that change for different reasons, or when you scroll to find things.
+  **Seen in:** `repository.py` (storage) and `ratelimit.py` (client keys) beside `main.py` (routes, startup, admin auth).
+
 ## Pull requests and git
 
 - **One concern per pull request** — CI, pre-commit and a feature each get their own branch and PR. That is easier to review, gives one clear changelog line, and lets each be reverted alone.
@@ -137,6 +143,9 @@ How storage is swapped without touching the routes:
 - **Dependency injection, `Depends` and `dependency_overrides`** — dependency injection means a function declares what it needs and something else provides it, instead of building it inside. pytest fixtures work this way, and so does FastAPI: a route parameter declared with `Depends(get_repo)` is filled by calling `get_repo()` on every request. In tests, `app.dependency_overrides[get_repo] = lambda: fake` swaps in another provider for the whole app; clear it afterwards.
   **Seen in:** `repo: Repo` in every route; the `client` fixture in `conftest.py`.
 
+- **One dependency per request (dependency caching)** — when several parts of one request ask for the same dependency, FastAPI calls the provider once and hands everyone the same object. So the `rate_limit` dependency and the `create_link` route share one `repo`, one connection and one transaction: the hit, the purge and the new link commit together, or roll back together if the request fails. Like a waiter who takes one order for the whole table instead of opening a new bill for each person.
+  **Seen in:** `repo: Repo` in both `rate_limit` and `create_link`; `get_repo` yields one connection per request.
+
 - **Provider function** — a function whose only job is to hand out a dependency, such as `get_repo()`. `Depends` needs something it can call, tests replace it through `dependency_overrides`, and it is where per-request setup goes (opening and closing a database connection) without the routes changing.
   **Seen in:** `get_repo` in `main.py`, which lends out a pooled connection when `DATABASE_URL` is set and the in-memory store under `STORAGE=memory`.
 
@@ -177,6 +186,12 @@ How storage is swapped without touching the routes:
   **Seen in:** `main.py` and the table definition. The URL length once drifted apart: `HttpUrl` allowed 2083 characters and the `CHECK` 2048, so URLs in between returned `500` until `UrlConstraints` brought them back in step.
 
 ## Code style
+
+- **Nested calls vs explaining variables** — `repo.hit(client_key(request), window_start(now))` is a *nested call* (function composition): inner calls run first and their results are passed straight in. Giving each result a name on its own line (`key = client_key(request)`) is called an *explaining variable*; the refactorings that switch between the two are *inline variable* and *extract variable*. Nesting reads well when each inner call is short and its name already says what it returns; named lines read better when the expression is long, a value is used twice, or you want to inspect it in a debugger or a traceback. Like a recipe: "add the chopped onions" vs "chop the onions. Add them." Both are fine; pick what reads more clearly.
+  **Seen in:** the `rate_limit` dependency in `main.py`.
+
+- **Don't change a dict while looping over it** — deleting keys from a dict inside `for key in d:` raises `RuntimeError: dictionary changed size during iteration`. Collect what to delete first, then delete, or loop over a copy (`list(d)`). Like crossing names off a guest list someone else is reading aloud: make your list of cross-outs first, then apply them.
+  **Seen in:** `InMemoryLinkRepository.purge_rate_limits` building `old` before deleting.
 
 - **Import groups (`I001`)** — imports go in three blocks separated by a blank line: the standard library (`secrets`, `typing`), third-party packages (`fastapi`, `pydantic`), then your own package (`shortlink_api`), each sorted alphabetically. `ruff check --fix` sorts them for you.
   **Seen in:** the top of `main.py`.
