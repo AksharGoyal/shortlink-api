@@ -99,7 +99,7 @@ Version numbers, lockfiles, dependency updates and releases.
   **Seen in:** `## [Unreleased]` in `CHANGELOG.md`; `version` in `pyproject.toml`.
 
 - **What `1.0.0` promises** — under `0.x`, anything may change and a breaking change only bumps the minor number. `1.0.0` is a promise: from now on, breaking the API needs a new major version (`2.0.0`), so clients can upgrade within `1.x` safely. Release it when the API's shape is settled, not when it is "finished": make the remaining breaking changes (URL prefix, error format, auth model, new required fields) while still in `0.x`, then freeze.
-  **Seen in:** shortlink-api staying on `0.x` until the `/v1` prefix, link expiry and rate limiting are in.
+  **Seen in:** shortlink-api staying on `0.x` until the `/v1` prefix, link expiry, rate limiting and tested backups were in, then releasing `1.0.0`.
 
 - **Ship security fixes on their own** — when a live service has a security hole, release the fix as soon as it is deployed and verified, instead of waiting for the features planned for the same version. Bundling makes users wait for unrelated work and makes the release harder to review. Locking down an endpoint that used to be open breaks clients that relied on it, so under 0.x it is a minor bump (`0.3.0` → `0.4.0`).
   **Seen in:** releasing the admin API key as `0.4.0` by itself, moving rate limiting to the next version.

@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-25
+
+The first stable release. The API works as it did in 0.10.0.
+
+### Changed
+
+- The API is now stable: a change that breaks existing clients of the `/v1` routes or the short links will only come with a new major version, `2.0.0`.
+
 ## [0.10.0] - 2026-12-24
 
 ### Added
@@ -140,7 +148,8 @@ First release: create, follow, list and delete short links.
 - A generated code could match a reserved path such as `health`, which would make that link unreachable.
 - There is no authentication or rate limiting: anyone who can reach the API can create and delete links.
 
-[Unreleased]: https://github.com/AksharGoyal/shortlink-api/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/AksharGoyal/shortlink-api/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/AksharGoyal/shortlink-api/compare/v0.10.0...v1.0.0
 [0.10.0]: https://github.com/AksharGoyal/shortlink-api/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/AksharGoyal/shortlink-api/compare/v0.8.2...v0.9.0
 [0.8.2]: https://github.com/AksharGoyal/shortlink-api/compare/v0.8.1...v0.8.2
