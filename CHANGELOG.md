@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Weekly encrypted backups of the production database, kept for 90 days, made through a new read-only database role, `shortlink_backup`. The role must exist before this version's migration runs.
+
 ## [0.9.0] - 2026-12-24
 
 ### Added

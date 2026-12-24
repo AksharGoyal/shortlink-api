@@ -108,9 +108,9 @@ uv run --env-file .env pytest                        # run all tests, Postgres i
 
 Without `--env-file .env`, the Postgres tests are skipped locally. CI always runs them. The tests undo their changes, so the test database stays empty between runs.
 
-On its first start, Postgres creates the `shortlink_test` database and runs the scripts in `db/init/`, which create the `shortlink_migrator` and `shortlink_app` roles. They run only on an empty volume. After changing them, recreate the volume with `docker compose down -v` (this deletes your local data).
+On its first start, Postgres creates the `shortlink_test` database and runs the scripts in `db/init/`, which create the `shortlink_migrator`, `shortlink_app` and `shortlink_backup` roles. They run only on an empty volume. After changing them, recreate the volume with `docker compose down -v` (this deletes your local data).
 
-Migrations connect through `MIGRATION_DATABASE_URL`, separate from the app's `DATABASE_URL`, so they can run as the role that owns the tables. Migrations grant `shortlink_app` only what it uses: `SELECT`, `INSERT` and `DELETE` on `links` (deleting is also how expired links are cleaned up), and `SELECT`, `INSERT`, `UPDATE` and `DELETE` on `rate_limits`.
+Migrations connect through `MIGRATION_DATABASE_URL`, separate from the app's `DATABASE_URL`, so they can run as the role that owns the tables. Migrations grant `shortlink_app` only what it uses: `SELECT`, `INSERT` and `DELETE` on `links` (deleting is also how expired links are cleaned up), and `SELECT`, `INSERT`, `UPDATE` and `DELETE` on `rate_limits`. `shortlink_backup` can read every table, including ones added later, and change nothing.
 
 ## Deploying
 
@@ -140,6 +140,15 @@ To deploy by hand instead, for example if the workflow is down, run the same ste
 read -s M && MIGRATION_DATABASE_URL="$M" uv run alembic upgrade head; unset M
 uv run fastapi deploy
 ```
+
+## Backups
+
+Every Monday the [Backup workflow](.github/workflows/backup.yml) copies the production database with `pg_dump`, encrypts the copy with [`age`](https://github.com/FiloSottile/age), and keeps it for 90 days as an artifact of the workflow run. To make one now, run `gh workflow run backup.yml`.
+
+- **Encryption:** the repository is public, so anyone signed in to GitHub can download the artifacts. The workflow only has the [public key](.github/backup-public-key.txt), which can encrypt but not decrypt. The private key is kept outside GitHub; without it the backups can't be read.
+- **Left out:** the rows of `rate_limits`. They hold client IP addresses and are useless after a minute.
+- **Setting:** the `backup` environment has one secret, `BACKUP_DATABASE_URL`: Neon's *direct* connection string for the read-only `shortlink_backup` role.
+- **Pauses:** GitHub turns off scheduled workflows in a public repository after 60 days without activity. Turn it back on from the Actions tab.
 
 ## Glossary
 

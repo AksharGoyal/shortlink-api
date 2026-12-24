@@ -238,5 +238,11 @@ Who may do what, in this project:
 - **Backups: `pg_dump` vs point-in-time restore (PITR)** — `pg_dump` makes a logical copy you can restore with `pg_restore`, but you lose everything since the last dump. PITR keeps the write-ahead log (WAL, Postgres's record of every change) for a set period, the *restore window*, so you can rewind to any second inside it, such as one second before a bad migration. Past the window, changes are gone unless you also keep your own dumps elsewhere. A backup you have never restored is not a backup: test it.
   **Seen in:** Neon's restore window, set per plan in the project settings.
 
+- **Sequence** — a small counter, separate from any table, that hands out the next number for an identity column. It has to be backed up along with the rows: a restored table whose counter starts at 1 again would hand out ids that are already taken. Like the "now serving" machine at a ticket counter.
+  **Seen in:** `links_id_seq`, which numbers `links.id`.
+
+- **Default privileges** — `GRANT ... ON ALL TABLES` covers only the tables that exist at that moment; `ALTER DEFAULT PRIVILEGES` also covers those created later, by the role that ran it. Like cutting an employee keys to every room in the building, plus a standing order to cut one for each new room.
+  **Seen in:** the migration that gives `shortlink_backup` read access.
+
 - **Database branch** — an instant copy of a database at a moment in time, like a git branch for data. It is cheap because it is *copy-on-write*: the branch shares the parent's data and stores only what changes afterwards. Use one to try a risky migration on real data, to give a pull request its own database, or as a restore point before a big change; delete it afterwards.
   **Seen in:** Neon branches, created from the console or by the Neon GitHub integration for each pull request.
