@@ -81,6 +81,9 @@ The checks every change goes through, how the workflows run them, and the rules 
 - **Duplicated facts in config** — the `3.13` in `.python-version`, which CI reads, repeats the floor from `requires-python`. Bump one without the other and CI fails loudly (`uv sync --locked` refuses an unsupported Python), which is safe but still two places to edit. Options: change both in the same PR, or derive one from the other in a workflow step.
   **Seen in:** `.python-version` and `pyproject.toml`.
 
+- **`pipefail`** — in `a | b`, the shell normally reports only whether `b` worked, so a failed dump piped into a working encryption step would look like a successful backup. With `pipefail` the whole line fails if any part does. Like a relay team that's disqualified when any runner drops the baton, not just the last one.
+  **Seen in:** `shell: bash` in `backup.yml`; GitHub turns `pipefail` on only when the shell is named explicitly.
+
 - **Dependency cache** — CI keeps the downloaded packages between runs, so it doesn't fetch them from the internet every time. Only runs on `main` save it; pull requests reuse main's copy without uploading their own, which once took 104 seconds for a 7-second lint. Like a shared pantry that only the head chef restocks.
   **Seen in:** `save-cache: ${{ github.ref == 'refs/heads/main' }}` in `lint.yml` and `test.yml`.
 

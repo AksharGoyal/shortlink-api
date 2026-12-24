@@ -39,6 +39,9 @@ Attacks a link shortener invites, and the GitHub features that guard the repo.
 - **Don't store input you can't verify** — a value that should be an IP address but isn't one is not stored as-is: every such client shares the key `unknown`. Stored as-is, a 100-character fake header would break the database's 64-character limit and crash the request, and each made-up value would get its own fresh rate limit. Like a cloakroom that only accepts its own numbered tickets, not notes written by the customer.
   **Seen in:** `client_key` in `ratelimit.py`.
 
+- **Public-key encryption (`age`)** — a pair of keys where the *public* one can only lock and the *private* one unlocks. The backup workflow holds just the public key, so even someone who takes over the workflow can't read old backups. Like a mailbox: anyone can drop a letter in, only the owner can take letters out. Losing the private key means losing every backup locked with its pair, so it's kept in a password manager with a second copy offline.
+  **Seen in:** `.github/backup-public-key.txt` and `backup.yml`.
+
 ## Protecting admin routes
 
 How a request to an admin route is checked:
