@@ -42,6 +42,15 @@ Attacks a link shortener invites, and the GitHub features that guard the repo.
 - **Public-key encryption (`age`)** — a pair of keys where the *public* one can only lock and the *private* one unlocks. The backup workflow holds just the public key, so even someone who takes over the workflow can't read old backups. Like a mailbox: anyone can drop a letter in, only the owner can take letters out. Losing the private key means losing every backup locked with its pair, so it's kept in a password manager with a second copy offline.
   **Seen in:** `.github/backup-public-key.txt` and `backup.yml`.
 
+- **Process substitution (`<(...)`)** — the shell runs the command inside and hands its output to another program as if it were a file. It suits a program that insists on a key *file* when you don't want the key saved on disk. Like showing your ID through a window instead of leaving a photocopy at the desk.
+
+  ```bash
+  age -d -i <(printf '%s\n' "$K") backup.dump.age
+  ```
+
+  `-d` means decrypt, and `-i` (identity) names the file with the private key.
+  **Seen in:** decrypting a backup straight into `pg_restore`, so neither the key nor the readable data is saved to a file.
+
 ## Protecting admin routes
 
 How a request to an admin route is checked:

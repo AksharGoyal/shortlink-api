@@ -150,6 +150,47 @@ Every Monday the [Backup workflow](.github/workflows/backup.yml) copies the prod
 - **Setting:** the `backup` environment has one secret, `BACKUP_DATABASE_URL`: Neon's *direct* connection string for the read-only `shortlink_backup` role.
 - **Pauses:** GitHub turns off scheduled workflows in a public repository after 60 days without activity. Turn it back on from the Actions tab.
 
+### Restoring
+
+Try Neon's own point-in-time restore first: it is quicker and loses less data. Use a backup when the problem is older than Neon's restore window, or the Neon project is gone. Anything created after the backup is lost.
+
+Restore into a new, empty database, never over the live one:
+
+1. In Neon, create a database owned by `shortlink_migrator`. In a new Neon project, first create the `shortlink_migrator`, `shortlink_app` and `shortlink_backup` roles, because a backup doesn't include roles.
+2. Find the run to restore and download its backup (needs `age` 1.3 or newer for the next step):
+
+   ```bash
+   gh run list --workflow backup.yml
+   gh run download RUN_ID -n database-backup -D ~/Downloads/shortlink-restore
+   ```
+
+3. Paste the private key, then the new database's direct connection string for `shortlink_migrator`. Check that the last command prints the **new** database's name:
+
+   ```bash
+   read -s K
+   read -s R
+   psql "$R" -c 'SELECT current_database(), current_user'
+   ```
+
+4. Decrypt and restore, without saving the readable data to disk:
+
+   ```bash
+   age -d -i <(printf '%s\n' "$K") ~/Downloads/shortlink-restore/*.dump.age | docker run --rm -i postgres:18 pg_restore --no-owner -d "$R"
+   ```
+
+   Two errors about default privileges for `cloud_admin` are expected: that role is internal to Neon.
+
+5. Check the data, the table owners and the permissions. `seq` must not be lower than `max_id`, or new links would reuse existing ids:
+
+   ```bash
+   psql "$R" -c 'SELECT (SELECT count(*) FROM links) AS links, (SELECT max(id) FROM links) AS max_id, (SELECT last_value FROM links_id_seq) AS seq, (SELECT version_num FROM alembic_version) AS migration' -c '\dt' -c '\dp'
+   unset K R
+   ```
+
+6. Point `DATABASE_URL` (FastAPI Cloud), `MIGRATION_DATABASE_URL` and `BACKUP_DATABASE_URL` (GitHub environments) at the new database, then redeploy.
+
+Steps 1 to 5 were last practiced on 2026-12-24. Practice them again after changing the backup workflow or the database roles.
+
 ## Glossary
 
 New to any of the terms above? See [docs/glossary](docs/glossary/README.md).

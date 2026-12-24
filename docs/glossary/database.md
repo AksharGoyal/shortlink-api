@@ -36,6 +36,9 @@ Storing data in Postgres: tables and constraints, safe writes, migrations, roles
 
   **Seen in:** `\d rate_limits`: `rate_limits_pkey PRIMARY KEY, btree (key, window_start)` (a primary key always gets one) and `rate_limits_window_start_idx btree (window_start)` for cleanup.
 
+- **`count(*)` vs `count(column)`** — `count(*)` counts rows; `count(column)` counts only the rows where that column isn't `NULL`; `count(DISTINCT column)` counts different values. In pandas terms, `len(df)` vs `df["col"].count()`. The `*` doesn't mean "read every column", as it does in `SELECT *`. Like counting the people in a room vs counting the people wearing a hat.
+  **Seen in:** comparing the number of links in a restored backup with the original.
+
 - **Metadata** — data *about* data: not the rows themselves, but facts describing them, such as a table's column names and types, a file's size, or the smallest and largest value in a chunk. Like the label on a moving box ("kitchen, plates, fragile"): you know what's inside without opening it.
   **Seen in:** `\d rate_limits` (column names, types, constraints) is metadata about the table, not its rows.
 
@@ -162,6 +165,9 @@ Who may do what, in this project:
 
   **Seen in:** the `grant app role access to links` migration (`2a994602ede6`), which gives `shortlink_app` only the three rights the endpoints use.
 
+- **Schema and `search_path`** — a schema is a named folder for tables inside one database, so `sales.orders` and `archive.orders` can both exist. It works like a schema in Snowflake: database, then schema, then table. New Postgres databases come with one called `public`. When a query says just `links`, Postgres looks through the schemas listed in `search_path`, which includes `public` by default. Separate schemas pay off when several apps or teams share a database; one small app doesn't need them. (Confusingly, "schema" also means the design of your tables, as in *schema migration*.)
+  **Seen in:** `public.links`, which the app simply calls `links`.
+
 - **Schema rights: `USAGE` and `CREATE`** — a schema is a namespace for tables (`public` is the default). `U` (`USAGE`) lets a role look up objects in it, `C` (`CREATE`) lets it create new ones. `pg_database_owner` is a built-in stand-in for "whoever owns this database", so `public` is owned by the database's owner without naming it. Since Postgres 15, only that owner may create in `public`; other roles need `GRANT CREATE ON SCHEMA public`.
   **Seen in:** `shortlink_migrator=C/pg_database_owner` on Neon, where the migrator gets `CREATE` on `public` instead of owning the database.
 
@@ -205,6 +211,12 @@ Who may do what, in this project:
 - **psql prompt states** — the prompt shows what psql is waiting for. `neondb=>` is ready for a new statement; `neondb->` means the previous statement is unfinished (usually a missing `;`), so nothing has been sent yet; `'` or `"` in that spot means an open quote. `\r` clears the unfinished buffer.
   **Seen in:** `CREATE ROLE` lines that never ran because they sat in the buffer at a `neondb-?>` prompt.
 
+- **psql variables (`-v name=value`)** — values passed to psql from outside, so a password or a name isn't typed into the SQL. Write `:'name'` to insert one as a safely quoted string and `:"name"` as a quoted identifier. They work in SQL that is piped in or read from a file, but not inside `-c`.
+  **Seen in:** `echo "ALTER ROLE shortlink_backup PASSWORD :'pw';" | psql "$O" -v pw="$P"`.
+
+- **`ON_ERROR_STOP`** — by default, psql running a script prints an error, carries on with the next statement, and still exits with `0`, which means success. With `-v ON_ERROR_STOP=1` it stops at the first error and exits with `3`. Like a cook who notices the oven is broken: stop there, rather than carry on and serve raw cake.
+  **Seen in:** setting the backup role's password from the terminal.
+
 ## Connections
 
 ```text
@@ -239,10 +251,24 @@ Who may do what, in this project:
   **Seen in:** Neon's restore window, set per plan in the project settings.
 
 - **Sequence** — a small counter, separate from any table, that hands out the next number for an identity column. It has to be backed up along with the rows: a restored table whose counter starts at 1 again would hand out ids that are already taken. Like the "now serving" machine at a ticket counter.
+
+  Its `last_value` is the last number ever handed out, while `max(id)` is the highest number still in the table. Delete the newest row and `max(id)` drops, but the sequence doesn't. After a restore, `last_value` should be equal to or higher than `max(id)`.
   **Seen in:** `links_id_seq`, which numbers `links.id`.
 
 - **Default privileges** — `GRANT ... ON ALL TABLES` covers only the tables that exist at that moment; `ALTER DEFAULT PRIVILEGES` also covers those created later, by the role that ran it. Like cutting an employee keys to every room in the building, plus a standing order to cut one for each new room.
   **Seen in:** the migration that gives `shortlink_backup` read access.
+
+- **Recovery point objective (RPO)** — how much recent data you accept losing in a disaster, measured in time. It sets how often you back up: weekly backups mean losing up to a week of changes. Like saving a long document: whatever you typed since the last save is what a crash can take.
+  **Seen in:** the weekly schedule in `backup.yml`.
+
+- **Practice restore** — loading a backup into a spare database and comparing it with the original, before you need it for real. A green backup job only proves that a file was made. Like a fire drill: the time to find the locked exit is not during the fire.
+  **Seen in:** restoring the first backup into a local database called `restore_test` and comparing row counts, the sequence and the migration version.
+
+- **Restore beside, not over** — restore into a new, empty database, check it, then point the app at it. The damaged database stays untouched, in case the backup is worse or you need something from it. Like moving house: check that the new place has water and power before you hand back the old keys.
+  **Seen in:** the restore steps for this project, which never write to the live database.
+
+- **What `pg_dump` leaves out** — a dump covers one database, but roles belong to the whole server, so they aren't in it. The dump still mentions them ("this table belongs to `shortlink_migrator`"), so create the roles before restoring, or expect `role ... does not exist` errors. `pg_restore --no-owner` skips the ownership commands, and everything belongs to whoever runs the restore. Like shipping furniture with name tags on it: the tags arrive, the people don't.
+  **Seen in:** the two harmless errors about Neon's own `neon_superuser` role when restoring locally.
 
 - **Database branch** — an instant copy of a database at a moment in time, like a git branch for data. It is cheap because it is *copy-on-write*: the branch shares the parent's data and stores only what changes afterwards. Use one to try a risky migration on real data, to give a pull request its own database, or as a restore point before a big change; delete it afterwards.
   **Seen in:** Neon branches, created from the console or by the Neon GitHub integration for each pull request.
