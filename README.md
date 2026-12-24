@@ -33,7 +33,7 @@ The API answers at `http://127.0.0.1:8000`, and interactive docs are at `http://
 |---|---|---|---|
 | `GET`, `HEAD` | `/health` | Reports that the service is up, and which version is running | `200` |
 | `POST` | `/v1/links` | Creates a short link from `{"url": "...", "expires_in_days": 7}` (`http` or `https`, at most 2048 characters; expiry optional, 1–365 days, default 7) | `201` |
-| `GET` | `/v1/links` | **Admin.** Lists links, paginated with `limit` (1–100, default 20) and `offset` | `200` |
+| `GET` | `/v1/links` | **Admin.** Lists links with their `expires_at`, expired ones included until they're deleted; paginated with `limit` (1–100, default 20) and `offset` | `200` |
 | `DELETE` | `/v1/links/{code}` | **Admin.** Deletes a link | `204` |
 | `GET` | `/{code}` | Redirects to the original URL, until the link expires | `302` |
 

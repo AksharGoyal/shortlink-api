@@ -12,7 +12,7 @@ E0 = datetime(2099, 1, 1, tzinfo=UTC)
 E1 = datetime(2099, 1, 2, tzinfo=UTC)
 
 
-def codes(page: list[tuple[str, str]]) -> list[str]:
+def codes(page: list[tuple[str, Link]]) -> list[str]:
     return [code for code, _ in page]
 
 
@@ -54,6 +54,15 @@ def test_list_links_returns_insertion_order(repo: LinkRepository) -> None:
     for code in ["ccc333", "aaa111", "bbb222"]:
         repo.add(code, f"https://{code}.example/", E0)
     assert codes(repo.list_links(10, 0)) == ["ccc333", "aaa111", "bbb222"]
+
+
+def test_list_links_includes_expiry(repo: LinkRepository) -> None:
+    repo.add("aaa111", "https://a.example/", E0)
+    repo.add("bbb222", "https://b.example/", E1)
+    assert repo.list_links(10, 0) == [
+        ("aaa111", Link("https://a.example/", E0)),
+        ("bbb222", Link("https://b.example/", E1)),
+    ]
 
 
 def test_list_links_paginates(repo: LinkRepository) -> None:

@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
 from http import HTTPStatus
 from importlib.metadata import version
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
@@ -42,6 +42,16 @@ PURGE_AFTER = timedelta(days=30)
 class LinkCreate(BaseModel):
     url: Annotated[HttpUrl, UrlConstraints(max_length=MAX_URL_LENGTH)]
     expires_in_days: int = Field(default=7, ge=1, le=365)
+
+
+class Problem(BaseModel):
+    type: str = "about:blank"
+    title: str
+    status: int
+    detail: str | None = None
+    errors: list[dict[str, str | int]] | None = Field(
+        default=None, description="Invalid fields; only on 422"
+    )
 
 
 @asynccontextmanager
@@ -114,6 +124,15 @@ def problem(
     )
 
 
+def error_docs(*statuses: int) -> dict[int | str, dict[str, Any]]:
+    # not {"model": Problem}: FastAPI would document it as application/json
+    content = {"application/problem+json": {"schema": Problem.model_json_schema()}}
+    return {
+        status: {"description": HTTPStatus(status).phrase, "content": content}
+        for status in statuses
+    }
+
+
 @app.exception_handler(StarletteHTTPException)
 def http_problem(request: Request, exc: StarletteHTTPException) -> JSONResponse:
     return problem(exc.status_code, exc.detail, headers=exc.headers)
@@ -146,7 +165,12 @@ def root() -> RedirectResponse:
 v1 = APIRouter(prefix="/v1")
 
 
-@v1.post("/links", status_code=201, dependencies=[Depends(rate_limit)])
+@v1.post(
+    "/links",
+    status_code=201,
+    dependencies=[Depends(rate_limit)],
+    responses=error_docs(422, 429, 503),
+)
 def create_link(payload: LinkCreate, repo: Repo, now: Now) -> dict[str, str]:
     repo.purge_expired(now - PURGE_AFTER)
     url = str(payload.url)
@@ -158,7 +182,7 @@ def create_link(payload: LinkCreate, repo: Repo, now: Now) -> dict[str, str]:
     raise HTTPException(status_code=503, detail="Could not generate a unique code")
 
 
-@v1.get("/links", dependencies=[Depends(require_admin)])
+@v1.get("/links", dependencies=[Depends(require_admin)], responses=error_docs(401, 422))
 def list_links(
     repo: Repo,
     limit: int = Query(20, ge=1, le=100),
@@ -166,12 +190,20 @@ def list_links(
 ) -> dict:
     items = repo.list_links(limit, offset)
     return {
-        "items": [{"code": code, "url": url} for code, url in items],
+        "items": [
+            {"code": code, "url": link.url, "expires_at": link.expires_at.isoformat()}
+            for code, link in items
+        ],
         "total": repo.count(),
     }
 
 
-@v1.delete("/links/{code}", status_code=204, dependencies=[Depends(require_admin)])
+@v1.delete(
+    "/links/{code}",
+    status_code=204,
+    dependencies=[Depends(require_admin)],
+    responses=error_docs(401, 404, 422),
+)
 def delete_link(code: str, repo: Repo) -> None:
     if not repo.delete(code):
         raise HTTPException(status_code=404, detail="Link not found")
@@ -180,7 +212,7 @@ def delete_link(code: str, repo: Repo) -> None:
 app.include_router(v1)  # after the routes above: it copies them, later ones are missed
 
 
-@app.get("/{code}")
+@app.get("/{code}", responses=error_docs(404, 410, 422))
 @app.head("/{code}", include_in_schema=False)
 def redirect(code: str, repo: Repo, now: Now) -> RedirectResponse:
     link = repo.get(code) if is_valid_code(code) else None
