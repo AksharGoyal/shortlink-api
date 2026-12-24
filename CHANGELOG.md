@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `GET /v1/links` includes each link's `expires_at`, so admins can see which links have expired.
+- `/docs` lists the errors each short-link route can return, in the Problem Details format.
+
 ## [0.8.2] - 2026-12-14
 
 ### Fixed

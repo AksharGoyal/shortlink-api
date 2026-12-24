@@ -51,6 +51,12 @@ How the endpoints are shaped: URLs, methods, validation, status codes and list r
 - **OpenAPI schema and `include_in_schema`** — FastAPI describes every route in a machine-readable OpenAPI document at `/openapi.json`. The interactive `/docs` page and client generators (tools that write code to call the API, for example a TypeScript client for a frontend) are built from it, so it works as the published contract. `include_in_schema=True` is the default; `False` keeps a working route out of the document. List what API users rely on; leave out conveniences and internals such as a redirect to the docs or a debug route.
   **Seen in:** `@app.get("/", include_in_schema=False)` redirecting to `/docs`.
 
+- **Documented error responses** — the published contract should list how a request can fail, not only what success looks like, so people and client generators can handle errors without triggering them first. The documented format has to match what's really sent: FastAPI's `model=` shortcut would label these errors `application/json`, while the API sends `application/problem+json`. Like a medicine leaflet that lists the side effects, not just the benefits.
+  **Seen in:** `error_docs` in `main.py`, passed to each route as `responses=`.
+
+- **Additive change** — adding a field to a response doesn't break existing clients, because they ignore fields they don't know; renaming or removing one does, and needs a new API version. Like adding a column to a table: queries that name their columns keep working.
+  **Seen in:** `expires_at` joining the `GET /v1/links` items without leaving `/v1`.
+
 - **Operation ID** — each endpoint's unique name in the OpenAPI schema, such as `health_check_health_get`. Tools that generate client code from the schema turn each one into a function name, so two endpoints sharing an ID would mean two functions with the same name. Like two houses on one street with the same number: the post can't be delivered.
   **Seen in:** `/health` getting separate `@app.get` and `@app.head` decorators, with `HEAD` left out of the docs.
 

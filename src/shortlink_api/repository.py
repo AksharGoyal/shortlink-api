@@ -28,8 +28,8 @@ class LinkRepository(Protocol):
         """Delete the link and return True, or return False if it didn't exist."""
         ...
 
-    def list_links(self, limit: int, offset: int) -> list[tuple[str, str]]:
-        """Return up to `limit` (code, url) pairs, oldest first, skipping `offset`."""
+    def list_links(self, limit: int, offset: int) -> list[tuple[str, Link]]:
+        """Return up to `limit` (code, link) pairs, oldest first, skipping `offset`."""
         ...
 
     def count(self) -> int:
@@ -68,9 +68,8 @@ class InMemoryLinkRepository:
     def delete(self, code: str) -> bool:
         return self._links.pop(code, None) is not None
 
-    def list_links(self, limit: int, offset: int) -> list[tuple[str, str]]:
-        links = [(code, link.url) for code, link in self._links.items()]
-        return links[offset : offset + limit]
+    def list_links(self, limit: int, offset: int) -> list[tuple[str, Link]]:
+        return list(self._links.items())[offset : offset + limit]
 
     def count(self) -> int:
         return len(self._links)
@@ -120,12 +119,12 @@ class PostgresLinkRepository:
         result = self._conn.execute("DELETE FROM links WHERE code = %s", (code,))
         return result.rowcount > 0
 
-    def list_links(self, limit: int, offset: int) -> list[tuple[str, str]]:
+    def list_links(self, limit: int, offset: int) -> list[tuple[str, Link]]:
         rows = self._conn.execute(
-            "SELECT code, url FROM links ORDER BY id LIMIT %s OFFSET %s",
+            "SELECT code, url, expires_at FROM links ORDER BY id LIMIT %s OFFSET %s",
             (limit, offset),
         ).fetchall()
-        return [(code, url) for code, url in rows]
+        return [(code, Link(url, expires_at)) for code, url, expires_at in rows]
 
     def count(self) -> int:
         row = self._conn.execute("SELECT count(*) FROM links").fetchone()

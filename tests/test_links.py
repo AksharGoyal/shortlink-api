@@ -394,3 +394,32 @@ def test_impossible_codes_are_404_without_a_lookup(client, monkeypatch, path):
     response = client.get(path, follow_redirects=False)
     assert_problem(response, 404, "Not Found", "Link not found")
     assert looked_up == []
+
+
+def test_list_links_items_include_expires_at(client, make_link, admin_headers):
+    created = make_link("https://a.example")
+    response = client.get("/v1/links", headers=admin_headers)
+    assert response.json()["items"] == [created]
+
+
+DOCUMENTED_ERRORS = [
+    ("/v1/links", "post", {422, 429, 503}),
+    ("/v1/links", "get", {401, 422}),
+    ("/v1/links/{code}", "delete", {401, 404}),
+    ("/{code}", "get", {404, 410}),
+]
+
+
+@pytest.mark.parametrize(("path", "method", "statuses"), DOCUMENTED_ERRORS)
+def test_error_responses_are_documented_as_problem_details(
+    client, path, method, statuses
+):
+    responses = client.get("/openapi.json").json()["paths"][path][method]["responses"]
+    for status in statuses:
+        content = responses[str(status)]["content"]
+        assert list(content) == ["application/problem+json"], status
+        assert content["application/problem+json"]["schema"]["title"] == "Problem"
+
+
+def test_default_validation_error_is_not_documented(client):
+    assert "HTTPValidationError" not in client.get("/openapi.json").text
