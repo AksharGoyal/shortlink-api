@@ -55,6 +55,9 @@ The checks every change goes through, how the workflows run them, and the rules 
 
   **Seen in:** the top of each workflow.
 
+- **Default variables (`GITHUB_REF_NAME`, `GITHUB_SHA`)** — GitHub sets these on the machine before each step runs, so a script can ask what it is running for: `GITHUB_REF_NAME` is the branch or tag name, `GITHUB_SHA` the commit. You won't find them defined in the repository. Like a delivery slip already filled in when the parcel reaches you.
+  **Seen in:** `deploy.yml`, where `${GITHUB_REF_NAME#v}` turns the tag `v0.10.0` into the version `0.10.0`.
+
 - **`timeout-minutes`** — the longest a job may run before GitHub kills it. The default is 6 hours, so a hung test or a database that never becomes healthy would burn minutes and block the PR all that time. Set it a few times above the normal run time.
   **Seen in:** `timeout-minutes: 5` for lint and `10` for tests.
 
