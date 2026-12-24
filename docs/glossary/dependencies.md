@@ -119,5 +119,5 @@ Version numbers, lockfiles, dependency updates and releases.
 
   **Seen in:** every release; the tag must match `version` in `pyproject.toml`.
 
-- **GitHub Release** — a page attached to a tag, with release notes and optional downloads. It is created after the tag is pushed (`gh release create v0.1.0 --notes-file ...`). The tag pins the code; the release explains it.
-  **Seen in:** the repository's Releases page.
+- **GitHub Release** — a page attached to a tag, with release notes and optional downloads. It is created after the tag is pushed (`gh release create v0.1.0 --notes-file ...`). The tag pins the code; the release explains it. Here the notes are copied from the CHANGELOG by the workflow, so they are written once and can't disagree. Like a book's back cover printed from the author's own summary, not retyped by the shop.
+  **Seen in:** the repository's Releases page, and the `release` job in `deploy.yml`.
