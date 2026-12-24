@@ -116,13 +116,18 @@ Migrations connect through `MIGRATION_DATABASE_URL`, separate from the app's `DA
 
 Production runs on FastAPI Cloud with Neon Postgres. Releasing deploys it: pushing a version tag such as `v0.7.0` runs the [Deploy workflow](.github/workflows/deploy.yml), which
 
-1. checks that the tagged commit is on `main`, so only reviewed code that passed CI is deployed, and that the tag matches the version in `pyproject.toml`,
+1. checks that the tagged commit is on `main`, so only reviewed code that passed CI is deployed, that the tag matches the version in `pyproject.toml`, and that `CHANGELOG.md` has a section for it,
 2. runs the migrations on Neon (`alembic upgrade head`),
 3. deploys with `fastapi deploy`,
 4. waits until `/health` reports the new version, and fails if it doesn't within 3 minutes.
-5. creates the GitHub release, using the tag's message as the release notes.
+5. creates the GitHub release, using that CHANGELOG section as the release notes.
 
-So write the release notes into the tag: sign it with the CHANGELOG section as its message (`git tag -s vX.Y.Z --cleanup=verbatim -F notes.md`).
+After the release PR is merged, sign and push the tag from an up-to-date `main`:
+
+```bash
+git tag -s vX.Y.Z -m "vX.Y.Z"
+git push origin vX.Y.Z
+```
 
 Migrations always come before the deploy, and each one must keep the code that's already running working, because the old version serves requests until the new one is live.
 
