@@ -8,7 +8,7 @@ Read in this order if you are new; each page builds on the ones before it.
 
 - [How a web request travels](web-requests.md) — servers and ASGI, what sits in front of a hosted app (CDN, proxy, replicas), and reading responses with `curl`.
 - [API design](api-design.md) — routes, validation, status codes, rate limiting, lists and idempotency.
-- [Security](security.md) — attacks a link shortener invites, protecting admin routes with an API key, and GitHub's repository security features.
+- [Security](security.md) — attacks a link shortener invites, calls from other web pages (CORS), protecting admin routes with an API key, and GitHub's repository security features.
 - [Packaging and dependencies](dependencies.md) — version numbers, lockfiles, Dependabot, changelogs and releases.
 - [Continuous integration](ci.md) — the lint and test workflows, pre-commit hooks and branch rules.
 - [Testing](testing.md) — test habits, pytest fixtures, fakes and environment variables, and testing against a real database.

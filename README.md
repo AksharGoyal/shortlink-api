@@ -53,6 +53,8 @@ Every link expires, 7 days after it's created unless you set `expires_in_days`. 
 
 Admin routes need an `X-API-Key` header that matches the server's `ADMIN_API_KEY` environment variable. A missing or wrong key returns `401`, and so does every request when `ADMIN_API_KEY` is not set. Generate a key with `uv run python -c "import secrets; print(secrets.token_urlsafe(32))"`.
 
+Web pages on `https://akshargoyal.github.io` may create links from the visitor's browser; browsers block pages on other sites. To allow a different site, such as a page you're testing locally, set `WEB_ORIGIN` to its origin, without a trailing slash: `WEB_ORIGIN=http://localhost:8000`. This rule (CORS) only applies to web pages, so it isn't access control: other clients, such as `curl`, can call the API as before.
+
 ### Example
 
 Create a link:

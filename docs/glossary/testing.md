@@ -52,6 +52,9 @@ Writing tests that catch mistakes: habits, pytest fixtures, and testing against 
 
 ## Testing an API
 
+- **`TestClient`** — FastAPI's pretend browser. It turns `client.get("/health")` into the same description of a request that a real server would hand to the app, calls the app directly as a function, and packs the answer into a `response`. No server, port or network is involved, so tests are fast. Using it in a `with` block also runs the app's startup and shutdown code. Like testing a restaurant kitchen by passing orders through the hatch, without opening the dining room.
+  **Seen in:** the `client` fixture in `tests/conftest.py`.
+
 - **Test through the public API** — set up data the way a real client would (`POST /links`), not by writing into the store directly. The test then keeps working when the store changes, such as a dict being replaced by a database.
   **Seen in:** the redirect and list tests creating links with `client.post`.
 

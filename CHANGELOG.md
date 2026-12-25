@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Web pages on `https://akshargoyal.github.io` can create links from the browser (CORS). Set `WEB_ORIGIN` to allow a different site.
+
 ## [1.0.0] - 2026-12-25
 
 The first stable release. The API works as it did in 0.10.0.
