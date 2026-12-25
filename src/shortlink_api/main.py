@@ -8,6 +8,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse
 from psycopg_pool import ConnectionPool
 from pydantic import BaseModel, Field, HttpUrl, UrlConstraints
@@ -37,6 +38,9 @@ APP_VERSION = version("shortlink-api")
 
 MAX_URL_LENGTH = 2048  # matches the CHECK in the links table
 PURGE_AFTER = timedelta(days=30)
+
+# the only site whose pages may call the API from a browser
+WEB_ORIGIN = os.environ.get("WEB_ORIGIN", "https://akshargoyal.github.io")
 
 
 class LinkCreate(BaseModel):
@@ -74,6 +78,13 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
 
 
 app = FastAPI(version=APP_VERSION, lifespan=lifespan)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[WEB_ORIGIN],
+    allow_methods=["POST"],
+    expose_headers=["Retry-After"],
+)
 
 _memory_repo = InMemoryLinkRepository()
 

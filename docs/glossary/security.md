@@ -51,6 +51,28 @@ Attacks a link shortener invites, and the GitHub features that guard the repo.
   `-d` means decrypt, and `-i` (identity) names the file with the private key.
   **Seen in:** decrypting a backup straight into `pg_restore`, so neither the key nor the readable data is saved to a file.
 
+## Calls from web pages
+
+```text
+ page on akshargoyal.github.io                     shortlink-api
+   1. browser asks first ── OPTIONS /v1/links ──►  is this origin allowed?
+                         ◄── yes, for POST ──────
+   2. the real request   ── POST /v1/links ─────►  creates the link
+                         ◄── 201 + allow-origin ─  the page may read the answer
+```
+
+- **Origin** — the scheme, host and port of a page, such as `https://akshargoyal.github.io`. No path and no trailing slash. If any of the three differ, it's a different origin: `http://localhost:8000` and `http://localhost:8001` are strangers to each other.
+  **Seen in:** the `Origin` header browsers add to requests from a page on another site.
+
+- **Same-origin policy and CORS** — a browser doesn't let a page read another origin's responses, or any site you visit could read your webmail. Cross-Origin Resource Sharing (CORS) is how a server makes an exception: it answers with `Access-Control-Allow-Origin` naming the page's origin. The *browser* enforces this, so it protects visitors, not the server; `curl` ignores it. Like a receptionist who only passes on messages to people on the list: it doesn't stop anyone from walking in the back door.
+  **Seen in:** the API allowing calls from the portfolio site.
+
+- **Preflight request** — before a request that a plain web form couldn't send, such as JSON or a `DELETE`, the browser first sends an `OPTIONS` request asking whether it's allowed. If the answer is no, the real request is never sent. Like phoning a restaurant to ask if they allow dogs before turning up with one.
+  **Seen in:** `POST /v1/links` called from a page on another site.
+
+- **Middleware** — code wrapped around every route, which sees each request on the way in and each response on the way out. It suits rules that apply everywhere, so no route has to remember them. Like airport security: every passenger passes through it, whatever their gate.
+  **Seen in:** `CORSMiddleware` in `main.py`.
+
 ## Protecting admin routes
 
 How a request to an admin route is checked:
