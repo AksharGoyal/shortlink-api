@@ -18,6 +18,7 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
+    """Create the rate_limits table and let the app use it."""
     op.execute("""
         CREATE TABLE rate_limits (
             key          text        NOT NULL CHECK (length(key) <= 64),
@@ -33,4 +34,5 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    """Drop the rate_limits table."""
     op.execute("DROP TABLE rate_limits")

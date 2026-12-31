@@ -1,3 +1,5 @@
+"""The API: creates short links and redirects visitors to the long ones."""
+
 import os
 from collections.abc import AsyncGenerator, Iterator, Mapping
 from contextlib import asynccontextmanager
@@ -60,6 +62,10 @@ class Problem(BaseModel):
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
+    """Keep a pool of database connections open for as long as the API runs.
+
+    Without DATABASE_URL, refuse to start unless STORAGE is "memory".
+    """
     url = os.environ.get("DATABASE_URL")
     if url is None:
         if os.environ.get("STORAGE") != "memory":
@@ -90,6 +96,10 @@ _memory_repo = InMemoryLinkRepository()
 
 
 def get_repo(request: Request) -> Iterator[LinkRepository]:
+    """Give one request its storage, and save its changes when the route returns.
+
+    If the route raises an error, its changes are undone instead.
+    """
     pool = request.app.state.pool
     if pool is None:
         yield _memory_repo
@@ -103,6 +113,7 @@ Now = Annotated[datetime, Depends(utc_now)]
 
 
 def rate_limit(request: Request, repo: Repo, now: Now) -> None:
+    """Count this request, and refuse it with a 429 if the client is over the limit."""
     window = window_start(now)
     repo.purge_rate_limits(window)
     if repo.hit(client_key(request), window) > LIMIT:
@@ -119,6 +130,16 @@ def problem(
     headers: Mapping[str, str] | None = None,
     **extra: object,
 ) -> JSONResponse:
+    """Return an error response in the Problem Details format (RFC 9457).
+
+    Any extra arguments become extra fields in the body.
+
+    Preconditions:
+        - status is a standard HTTP status code
+
+    >>> problem(404).body
+    b'{"type":"about:blank","title":"Not Found","status":404}'
+    """
     body: dict[str, object] = {
         "type": "about:blank",
         "title": HTTPStatus(status).phrase,
@@ -136,6 +157,12 @@ def problem(
 
 
 def error_docs(*statuses: int) -> dict[int | str, dict[str, Any]]:
+    """Return what the API docs should say about these error responses.
+
+    >>> docs = error_docs(404, 429)
+    >>> [docs[status]["description"] for status in docs]
+    ['Not Found', 'Too Many Requests']
+    """
     # not {"model": Problem}: FastAPI would document it as application/json
     content = {"application/problem+json": {"schema": Problem.model_json_schema()}}
     return {
@@ -146,11 +173,13 @@ def error_docs(*statuses: int) -> dict[int | str, dict[str, Any]]:
 
 @app.exception_handler(StarletteHTTPException)
 def http_problem(request: Request, exc: StarletteHTTPException) -> JSONResponse:
+    """Answer an HTTP error, such as a 404, in the Problem Details format."""
     return problem(exc.status_code, exc.detail, headers=exc.headers)
 
 
 @app.exception_handler(RequestValidationError)
 def validation_problem(request: Request, exc: RequestValidationError) -> JSONResponse:
+    """Answer invalid input with a 422 that names each wrong field."""
     errors = [
         {"field": error["loc"][-1], "message": error["msg"]} for error in exc.errors()
     ]
@@ -159,17 +188,20 @@ def validation_problem(request: Request, exc: RequestValidationError) -> JSONRes
 
 @app.exception_handler(Exception)
 def crash_problem(request: Request, exc: Exception) -> JSONResponse:
+    """Answer an unexpected error with a plain 500."""
     return problem(500)  # never echo exc: it may contain internals
 
 
 @app.get("/health")
 @app.head("/health", include_in_schema=False)
 def health_check() -> dict[str, str]:
+    """Say that the API is running, and which version it is."""
     return {"status": "ok", "version": APP_VERSION}
 
 
 @app.get("/", include_in_schema=False)
 def root() -> RedirectResponse:
+    """Send visitors of the bare address to the docs."""
     return RedirectResponse(url="/docs")
 
 
@@ -183,6 +215,10 @@ v1 = APIRouter(prefix="/v1")
     responses=error_docs(422, 429, 503),
 )
 def create_link(payload: LinkCreate, repo: Repo, now: Now) -> dict[str, str]:
+    """Create a short link that works until it expires.
+
+    Each client can send 10 requests a minute.
+    """
     repo.purge_expired(now - PURGE_AFTER)
     url = str(payload.url)
     expires_at = now + timedelta(days=payload.expires_in_days)
@@ -199,6 +235,7 @@ def list_links(
     limit: int = Query(20, ge=1, le=100),
     offset: int = Query(0, ge=0),
 ) -> dict:
+    """List links, oldest first, including recently expired ones. Admin only."""
     items = repo.list_links(limit, offset)
     return {
         "items": [
@@ -216,6 +253,7 @@ def list_links(
     responses=error_docs(401, 404, 422),
 )
 def delete_link(code: str, repo: Repo) -> None:
+    """Delete a link, so its code stops working. Admin only."""
     if not repo.delete(code):
         raise HTTPException(status_code=404, detail="Link not found")
 
@@ -226,6 +264,10 @@ app.include_router(v1)  # after the routes above: it copies them, later ones are
 @app.get("/{code}", responses=error_docs(404, 410, 422))
 @app.head("/{code}", include_in_schema=False)
 def redirect(code: str, repo: Repo, now: Now) -> RedirectResponse:
+    """Send the visitor to the link's address.
+
+    An expired link answers 410, and later 404 once it has been removed.
+    """
     link = repo.get(code) if is_valid_code(code) else None
     if link is None:
         raise HTTPException(status_code=404, detail="Link not found")

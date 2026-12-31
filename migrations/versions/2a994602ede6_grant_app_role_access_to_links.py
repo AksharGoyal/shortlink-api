@@ -18,8 +18,10 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
+    """Let the app read, add and delete links."""
     op.execute("GRANT SELECT, INSERT, DELETE ON links TO shortlink_app")
 
 
 def downgrade() -> None:
+    """Take the app's access to links away."""
     op.execute("REVOKE SELECT, INSERT, DELETE ON links FROM shortlink_app")

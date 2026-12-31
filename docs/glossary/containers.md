@@ -7,6 +7,9 @@ Running services such as Postgres in Docker for local development.
 - **Container and image** — an *image* is a packaged, read-only filesystem plus a start command (`postgres:18`); a *container* is a running instance of it, isolated from your machine. Pin the image to a major version so it doesn't jump to a new major by itself.
   **Seen in:** `image: postgres:18` in `compose.yaml`.
 
+- **Image tags (`v1.0.0`, `latest`)** — labels that point at an image; one image can carry several. A release usually gets a full version tag (`1.0.0`), often moving ones (`1.0`, `1`), and `latest`. `latest` is only a default name, not a promise of the newest image, and it moves only when someone pushes it. Deploy the full version, so you know what is running and can roll back. Like a book: "2nd edition" always means the same text, while "current edition" changes under you.
+  **Seen in:** `postgres:18` in `compose.yaml`, a moving tag that takes 18.x updates but never jumps to 19.
+
 - **Docker Compose** — describes one or more containers in a `compose.yaml` file and starts them together.
 
   | Command | Does |

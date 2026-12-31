@@ -18,6 +18,7 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
+    """Give every link an expiry; existing links get 7 days from now."""
     op.execute(
         "ALTER TABLE links ADD COLUMN expires_at timestamptz NOT NULL "
         "DEFAULT now() + interval '7 days'"
@@ -30,4 +31,5 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    """Drop the expiry, so links never expire."""
     op.execute("ALTER TABLE links DROP COLUMN expires_at")
