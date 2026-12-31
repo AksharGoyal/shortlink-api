@@ -34,5 +34,13 @@ dev = [
     "ty>=1.2.0",
 ]
 
+[tool.ruff.lint]
+extend-select = ["D100", "D103"]  # docstrings on every file and public function
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["D100", "D103"]
+
 [tool.pytest.ini_options]
+addopts = "--doctest-modules"
+testpaths = ["src", "tests"]
 filterwarnings = ["error"]

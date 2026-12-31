@@ -205,3 +205,17 @@ How storage is swapped without touching the routes:
 
 - **Import groups (`I001`)** — imports go in three blocks separated by a blank line: the standard library (`secrets`, `typing`), third-party packages (`fastapi`, `pydantic`), then your own package (`shortlink_api`), each sorted alphabetically. `ruff check --fix` sorts them for you.
   **Seen in:** the top of `main.py`.
+
+## Documenting functions
+
+- **Function design recipe** — write a function's examples, signature and description before its body, then test it. In Python, type hints are the signature, and the docstring holds the description, any preconditions and `>>>` examples. Like a cooking recipe: say what the dish is and what you need before the steps.
+  **Seen in:** `client_key` in `ratelimit.py`.
+
+- **Precondition** — something that must already be true when a function is called. The caller is responsible for it; the function doesn't check. Like "preheat the oven" at the top of a recipe: step 3 assumes you did.
+  **Seen in:** the `Preconditions:` list on `LinkRepository.add`.
+
+- **Doctest** — an example in a docstring, written as it would look in the Python shell, that a tool runs to check the answer still matches. Best for small functions with no outside dependencies. An example that never runs can go out of date unnoticed.
+  **Seen in:** `>>> retry_after(...)` in `ratelimit.py`; `addopts = "--doctest-modules"` in `pyproject.toml`.
+
+- **Module docstring** — a string on the first line of a Python file that says what the file is for. Unlike a `#` comment, Python keeps it, so `help(module)` shows it. A *module* is simply one `.py` file.
+  **Seen in:** the first line of every file in `src/shortlink_api/`; Ruff's `D100` rule.

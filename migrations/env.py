@@ -1,3 +1,5 @@
+"""Alembic runs this file to connect to the database and apply migrations."""
+
 import os
 from logging.config import fileConfig
 

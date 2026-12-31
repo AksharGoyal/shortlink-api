@@ -1,3 +1,5 @@
+"""The admin key check for routes that only the owner may use."""
+
 import os
 import secrets
 from typing import Annotated
@@ -9,6 +11,10 @@ api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
 
 
 def require_admin(key: Annotated[str | None, Security(api_key_header)]) -> None:
+    """Refuse the request with a 401 unless it carries the admin key.
+
+    If ADMIN_API_KEY is not set, every request is refused.
+    """
     expected = os.environ.get("ADMIN_API_KEY")
     if (
         not expected

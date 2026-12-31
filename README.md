@@ -95,6 +95,8 @@ Install the pre-commit hooks once after cloning, so formatting and lint fixes ru
 uv run pre-commit install
 ```
 
+Every public function needs a docstring: what it does, then any preconditions, then `>>>` examples where they can run without a database. `pytest` runs those examples as tests, and Ruff reports a missing docstring. Docstrings on public routes also appear in [`/docs`](https://shortlink-api.fastapicloud.dev/docs), so write those for people using the API.
+
 CI runs the same checks on every pull request, in two workflows (`Lint` and `Test`), and `main` only accepts changes that pass them.
 
 ## Database

@@ -1,3 +1,5 @@
+"""Storage for links and rate limit counts, in memory or in Postgres."""
+
 from collections import defaultdict
 from datetime import datetime
 from typing import NamedTuple, Protocol
@@ -20,8 +22,13 @@ class LinkRepository(Protocol):
     def add(self, code: str, url: str, expires_at: datetime) -> bool:
         """Store a new link and return True, or return False and store nothing if
         `code` is already taken. The check and the insert are one operation, so two
-        callers racing for the same code cannot both succeed. The caller makes sure
-        `code` is valid."""
+        callers racing for the same code cannot both succeed.
+
+        Preconditions:
+            - `code` is valid and not reserved
+            - `url` is an http or https address of at most 2048 characters
+            - `expires_at` is in the future
+        """
         ...
 
     def delete(self, code: str) -> bool:
@@ -29,7 +36,11 @@ class LinkRepository(Protocol):
         ...
 
     def list_links(self, limit: int, offset: int) -> list[tuple[str, Link]]:
-        """Return up to `limit` (code, link) pairs, oldest first, skipping `offset`."""
+        """Return up to `limit` (code, link) pairs, oldest first, skipping `offset`.
+
+        Preconditions:
+            - `limit` >= 0 and `offset` >= 0
+        """
         ...
 
     def count(self) -> int:
@@ -37,7 +48,11 @@ class LinkRepository(Protocol):
         ...
 
     def hit(self, key: str, window_start: datetime) -> int:
-        """Count one request for `key` in this window and return the new total."""
+        """Count one request for `key` in this window and return the new total.
+
+        Preconditions:
+            - `key` is at most 64 characters
+        """
         ...
 
     def purge_rate_limits(self, before: datetime) -> int:
@@ -50,7 +65,20 @@ class LinkRepository(Protocol):
 
 
 class InMemoryLinkRepository:
-    """Keeps links in a dict. Data is lost when the process stops."""
+    """Keeps links in a dict. Data is lost when the process stops.
+
+    >>> repo = InMemoryLinkRepository()
+    >>> repo.add("aB3xY9", "https://example.com", datetime(2027, 1, 8))
+    True
+    >>> repo.add("aB3xY9", "https://example.org", datetime(2027, 1, 8))
+    False
+    >>> repo.get("aB3xY9").url
+    'https://example.com'
+    >>> repo.delete("aB3xY9")
+    True
+    >>> repo.count()
+    0
+    """
 
     def __init__(self) -> None:
         self._links: dict[str, Link] = {}

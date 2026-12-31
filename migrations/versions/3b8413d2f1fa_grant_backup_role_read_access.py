@@ -18,7 +18,7 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
-    """Upgrade schema."""
+    """Let the backup role read every table and sequence, now and in future."""
     op.execute("GRANT SELECT ON ALL TABLES IN SCHEMA public TO shortlink_backup")
     op.execute("GRANT SELECT ON ALL SEQUENCES IN SCHEMA public TO shortlink_backup")
     op.execute(
@@ -32,7 +32,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    """Downgrade schema."""
+    """Take the backup role's read access away."""
     op.execute("REVOKE SELECT ON ALL TABLES IN SCHEMA public FROM shortlink_backup")
     op.execute("REVOKE SELECT ON ALL SEQUENCES IN SCHEMA public FROM shortlink_backup")
     op.execute(
