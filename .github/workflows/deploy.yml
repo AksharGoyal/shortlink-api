@@ -68,14 +68,14 @@ jobs:
         run: |
           expected="${GITHUB_REF_NAME#v}"
           for _ in $(seq 18); do
-            live=$(curl -fsS https://shortlink-api.fastapicloud.dev/health | jq -r .version || true)
+            live=$(curl -fsS --max-time 5 https://shortlink-api.fastapicloud.dev/health | jq -r .version || true)
             echo "live version: $live"
             if [ "$live" = "$expected" ]; then
               exit 0
             fi
             sleep 10
           done
-          echo "Version $expected was not live after 3 minutes"
+          echo "Version $expected was not live in time"
           exit 1
 
   release:

@@ -105,3 +105,11 @@ How the app goes from a laptop to a public URL: the hosting platform, secrets, a
 
 - **Release after a verified deploy** — tag a version only once that code is running in production and passed its smoke test. A release says "this version works"; tagging before the first successful deploy can promise something the platform then rejects, such as a build that fails on a tool version. The tag is the release, not the version bump: the bump can ride in the same PR as the change, as long as the tag waits for the verified deploy.
   **Seen in:** holding `v0.3.0` and `v0.4.0` until their deploys were up and smoke-tested.
+
+## Logs and measurements
+
+- **Structured logging** — writing each log line as named fields (usually JSON) instead of a sentence. "GET /abc took 12ms" has to be picked apart with text tricks; `{"route": "/{code}", "status": 302, "duration_ms": 12.4}` can be filtered, counted and grouped like rows of a table. Write one line per request, with the same fields every time. Like a spreadsheet instead of a diary.
+  **Seen in:** `logs.py`, which logs one `request` event for each request.
+
+- **Log the route, not the path** — log `/{code}`, not `/aB3xY9`. All redirects then group together, instead of every code being its own group, and the log doesn't record which link someone followed.
+  **Seen in:** `RequestLogMiddleware` in `logs.py`.

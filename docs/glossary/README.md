@@ -14,5 +14,5 @@ Read in this order if you are new; each page builds on the ones before it.
 - [Testing](testing.md) — test habits, pytest fixtures, fakes and environment variables, and testing against a real database.
 - [Databases](database.md) — constraints, safe writes, migrations, roles and privileges, connections, and backups.
 - [Containers](containers.md) — running Postgres locally with Docker Compose, and DNS problems.
-- [Deployment](deployment.md) — the hosting platform, secrets, and the safe order of deploy steps.
+- [Deployment](deployment.md) — the hosting platform, secrets, the safe order of deploy steps, and logs.
 - [Working habits](practices.md) — safe defaults, pull requests and git, interfaces and types, and correctness.
