@@ -18,7 +18,8 @@ config.set_main_option("sqlalchemy.url", url)
 # Interpret the config file for Python logging.
 # This line sets up loggers basically.
 if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+    # keep loggers made before this: tests run migrations inside the app's process
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 # add your model's MetaData object here
 # for 'autogenerate' support
@@ -67,6 +68,9 @@ def run_migrations_online() -> None:
         config.get_section(config.config_ini_section, {}),
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
+        # A migration waiting for a lock makes the app's queries wait behind it, so
+        # give up early. Migrations are transactions: a failed one changes nothing.
+        connect_args={"connect_timeout": 10, "options": "-c lock_timeout=5s"},
     )
 
     with connectable.connect() as connection:

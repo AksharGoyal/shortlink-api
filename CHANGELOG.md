@@ -9,7 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- The API docs at `/docs` describe what each route does.
+- The API docs at `/docs` describe what each route does and what it returns.
+- Each request is logged as one line of JSON with its route, status and duration.
+
+### Changed
+
+- When the database is down, too slow or overloaded, the API returns `503` with a `Retry-After` header instead of `500`.
+- Opening a database connection, waiting for one, running a query and waiting for a lock in a migration all have a time limit.
+
+### Fixed
+
+- A burst of requests could freeze the whole app, `/health` included, until waiting requests timed out.
+- `GET /v1/links` with an `offset` too big for Postgres returns `422` instead of `500`.
 
 ## [1.1.0] - 2026-12-25
 

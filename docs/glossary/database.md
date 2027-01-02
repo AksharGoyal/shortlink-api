@@ -128,6 +128,9 @@ Storing data in Postgres: tables and constraints, safe writes, migrations, roles
 - **`alembic stamp`** — sets the version recorded in `alembic_version` without running any migration code. It is a repair tool for when the record and the real schema disagree (an empty migration was "applied", or you adopt Alembic on a database that already has tables). The version table records what Alembic believes happened, not what is actually there.
   **Seen in:** `alembic stamp base` after the empty first migration left the record at `4810e9def14e` with no table.
 
+- **Lock timeout in migrations** — `ALTER TABLE` needs the table to itself, so it waits for running queries to finish, and every new query then waits behind it. One slow query plus one migration can stop the whole app. `lock_timeout` makes the migration give up after a few seconds; since it's one transaction, nothing has changed and you can try again. Like someone holding the lift door for a friend: after a few seconds, let it go.
+  **Seen in:** `lock_timeout=5s` in `migrations/env.py`.
+
 ## Roles and privileges
 
 Who may do what, in this project:
@@ -241,6 +244,15 @@ Who may do what, in this project:
 
   A dead connection is quietly replaced, at the cost of one quick round trip.
   **Seen in:** the app's pool in `main.py`, which talks to Neon, a database that drops idle connections when it sleeps.
+
+- **Thread starvation** — every thread is stuck waiting for something that only another thread can free. This app has 40 threads and 5 database connections: in a burst, 5 requests got a connection while 40 others took every thread to wait for one, so the 5 had no thread left to finish on. Nothing moved until the waiting requests timed out. The cure is to let fewer requests wait than there are threads. Like a restaurant where people waiting for a table fill the kitchen doorway, so no food comes out and no table ever frees up.
+  **Seen in:** `MAX_WAITING` in `main.py`, and `test_burst_is_refused_quickly_instead_of_freezing`, which fails after 10 seconds without it.
+
+- **Load shedding** — when too much work arrives, refusing some at once (`503` with `Retry-After`) instead of letting everyone wait. Those who get in are served quickly, and the rest know right away to come back later. To pick how many may wait, multiply how many you finish per second by the longest wait you accept. Like a "full, try again in 10 minutes" sign instead of a three-hour queue.
+  **Seen in:** `max_waiting=MAX_WAITING` on the pool; `database_problem` turns the refusal into a `503`.
+
+- **Connect, pool and statement timeouts** — three separate waits, each needing its own limit: opening a connection (`connect_timeout`), waiting for a free one from the pool (`timeout`), and running a query (Postgres's `statement_timeout`). Missing one leaves a way to wait forever. Through a pooler in transaction mode, set the query limit inside each transaction (`SET LOCAL`, or `set_config(..., true)`), because a plain `SET` could land on a connection that someone else gets next.
+  **Seen in:** `CONNECT_TIMEOUT`, `POOL_TIMEOUT` and `QUERY_TIMEOUT` in `main.py`.
 
 ## Backups and recovery
 

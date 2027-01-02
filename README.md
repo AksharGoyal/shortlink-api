@@ -37,7 +37,7 @@ The API answers at `http://127.0.0.1:8000`, and interactive docs are at `http://
 | `DELETE` | `/v1/links/{code}` | **Admin.** Deletes a link | `204` |
 | `GET` | `/{code}` | Redirects to the original URL, until the link expires | `302` |
 
-Invalid input returns `422`. An unknown code returns `404` with the detail `Link not found`. In the unlikely case that no free code is found, `POST /v1/links` returns `503`. Posting the same URL twice creates two separate links, each with its own code.
+Invalid input returns `422`. An unknown code returns `404` with the detail `Link not found`. In the unlikely case that no free code is found, `POST /v1/links` returns `503`. Any route that uses the database returns `503` with a `Retry-After` header when the database is down, too slow or has too many requests waiting (see [Limits](#limits)). Posting the same URL twice creates two separate links, each with its own code.
 
 Every error uses the standard [Problem Details](https://www.rfc-editor.org/rfc/rfc9457) format, with `content-type: application/problem+json`:
 
@@ -116,6 +116,27 @@ On its first start, Postgres creates the `shortlink_test` database and runs the 
 
 Migrations connect through `MIGRATION_DATABASE_URL`, separate from the app's `DATABASE_URL`, so they can run as the role that owns the tables. Migrations grant `shortlink_app` only what it uses: `SELECT`, `INSERT` and `DELETE` on `links` (deleting is also how expired links are cleaned up), and `SELECT`, `INSERT`, `UPDATE` and `DELETE` on `rate_limits`. `shortlink_backup` can read every table, including ones added later, and change nothing.
 
+### Limits
+
+Nothing waits for the database forever, so a slow database can't freeze the app:
+
+| What | Limit |
+|---|---|
+| Opening a connection | 10 seconds |
+| Waiting for one of the 5 shared connections | 10 seconds, and at most 20 requests at once; the next one gets a `503` straight away |
+| One query | 5 seconds |
+| A migration waiting for a table that's in use | 5 seconds, then the deploy stops and nothing has changed |
+
+## Logs
+
+The app logs each request as one line of JSON, so you can filter, count and group them:
+
+```json
+{"event": "request", "method": "GET", "route": "/{code}", "status": 302, "duration_ms": 12.4}
+```
+
+`route` is the route's pattern, not the address that was asked for, and it's `null` for the docs and unknown paths. When the database can't be used, a `database_unavailable` event says why. These lines never contain client addresses or link URLs; the web server's own access log is separate.
+
 ## Deploying
 
 Production runs on FastAPI Cloud with Neon Postgres. Releasing deploys it: pushing a version tag such as `v0.7.0` runs the [Deploy workflow](.github/workflows/deploy.yml), which
@@ -123,7 +144,7 @@ Production runs on FastAPI Cloud with Neon Postgres. Releasing deploys it: pushi
 1. checks that the tagged commit is on `main`, so only reviewed code that passed CI is deployed, that the tag matches the version in `pyproject.toml`, and that `CHANGELOG.md` has a section for it,
 2. runs the migrations on Neon (`alembic upgrade head`),
 3. deploys with `fastapi deploy`,
-4. waits until `/health` reports the new version, and fails if it doesn't within 3 minutes.
+4. waits until `/health` reports the new version, and fails if it doesn't within a few minutes.
 5. creates the GitHub release, using that CHANGELOG section as the release notes.
 
 After the release PR is merged, sign and push the tag from an up-to-date `main`:

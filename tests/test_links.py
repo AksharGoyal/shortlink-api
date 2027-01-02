@@ -62,6 +62,11 @@ def test_list_links_rejects_out_of_range_limit(client, bad_limit, admin_headers)
     assert response.status_code == 422
 
 
+def test_list_links_rejects_offset_too_big_for_postgres(client, admin_headers):
+    response = client.get("/v1/links", params={"offset": 2**63}, headers=admin_headers)
+    assert response.status_code == 422
+
+
 def test_list_links_paginates_with_limit_and_offset(client, make_link, admin_headers):
     for url in ["https://a.example", "https://b.example", "https://c.example"]:
         make_link(url)
@@ -404,9 +409,9 @@ def test_list_links_items_include_expires_at(client, make_link, admin_headers):
 
 DOCUMENTED_ERRORS = [
     ("/v1/links", "post", {422, 429, 503}),
-    ("/v1/links", "get", {401, 422}),
-    ("/v1/links/{code}", "delete", {401, 404}),
-    ("/{code}", "get", {404, 410}),
+    ("/v1/links", "get", {401, 422, 503}),
+    ("/v1/links/{code}", "delete", {401, 404, 503}),
+    ("/{code}", "get", {404, 410, 503}),
 ]
 
 
